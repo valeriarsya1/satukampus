@@ -2,6 +2,8 @@
 <title>SATUKAMPUS</title><meta name="claude:search" content="SATUKAMPUS is a bilingual Indonesian campus portal demo with role switching, an action center, organization structure and account management.">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 :root{--navy:#111827;--bg:#F3F4F6;--card:#fff;--tx:#111827;--mut:#4B5563;--ln:#E5E7EB;--ac:#B91C1C;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0B0F17;--card:#1F2937;--tx:#F3F4F6;--mut:#9CA3AF;--ln:#374151;--ac:#F87171;color-scheme:dark}}
@@ -57,14 +59,29 @@ aside{background:var(--az)}aside small{color:#fff}.role{background:var(--n);colo
 aside{background:#111827}.role{background:#1F2937;border:1px solid #ffffff33}.hero .role{background:#111827}.role button{background:#B91C1C;color:#fff;border:1px solid #ffffff55}.menu button.on{background:#B91C1C;box-shadow:inset 3px 0 #fff}
 .pg i{background:#B91C1C}.dh{background:#111827}.dlg{border-top-color:#B91C1C}
 .st .d i{background:#111827;border-color:#6B7280;color:#fff}.st .d:before,.st .cur:before,.st .x:before{background:#B91C1C}.st .cur i{background:#B91C1C;border-color:#B91C1C;color:#fff}.st .x i{background:#fff;border-color:#DC2626;color:#DC2626}
+:root{--n:#111827;--bg:#F3F4F6;--card:#fff;--ln:#E5E7EB;--tx:#111827;--mut:#4B5563;--ac:#B91C1C;--az:#B91C1C;--am:#B91C1C}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0B0F17;--card:#1F2937;--ln:#374151;--tx:#F3F4F6;--mut:#9CA3AF;--ac:#F87171}}
+:root[data-theme=dark]{--bg:#0B0F17;--card:#1F2937;--ln:#374151;--tx:#F3F4F6;--mut:#9CA3AF;--ac:#F87171}
+aside,.dh{background:#111827}header{border-bottom:3px solid #B91C1C}
+.ban,.hero{background:linear-gradient(115deg,#111827 45%,#991B1B)}
+input,select,textarea{accent-color:#B91C1C}:focus-visible{outline:2px solid #B91C1C;outline-offset:2px}
+.ok{background:#111827;color:#fff;border:1px solid #6B7280}.pending{background:#E5E7EB;color:#111827;border:1px solid #9CA3AF}.no{background:#B91C1C;color:#fff;border:1px solid #B91C1C}
+.bell em{background:#B91C1C}.st .x i{border-color:#B91C1C;color:#B91C1C}
+.drop{max-height:70vh;overflow:auto}.deret{display:flex;gap:12px;overflow-x:auto;align-items:flex-start;scroll-snap-type:x proximity;padding-bottom:8px}.deret>div{flex:1 0 min(240px,85%);min-width:0;scroll-snap-align:start}.pp button{display:block;width:100%;text-align:left;margin-top:6px}
+.gr{width:min(640px,100%);max-height:90vh;overflow:auto;margin:0}.grh{display:flex;justify-content:space-between;align-items:center}.grh button{border:0;font-size:24px;line-height:1}
+.grg{display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(min(100%,180px),1fr))}.grg button{display:flex;flex-direction:column;gap:4px;text-align:left;min-height:84px;padding:12px;background:#F3F4F6;color:#111827;border:1px solid #D1D5DB}.grg button.sel{background:#B91C1C;border-color:#B91C1C;color:#fff}.grf{display:flex;justify-content:flex-end;margin-top:16px}
 </style></head><body><div id="app"></div><script>
 const KEY='satukampus1',$=i=>document.getElementById(i),V=i=>($(i)?.value||'').trim();
 const E=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 let S,view='home',edit=null,msg='';
 const L=(i,e)=>S.lang=='id'?i:e, now=()=>new Date().toISOString();
-const ROLES={super:['Superadmin','Superadmin'],fak:['Admin Fakultas','Faculty Admin'],dosen:['Dosen','Lecturer'],tpa:['TPA','Staff'],mhs:['Mahasiswa','Student']};
+const ROLES={super:['Superadmin','Superadmin'],fak:['Admin Fakultas','Faculty Admin'],dosen:['Dosen','Lecturer'],tpa:['Tenaga Kependidikan','Education Staff'],mhs:['Mahasiswa','Student']};
 const TYPES={univ:['Perguruan tinggi','Institution'],organ:['Organ tinggi','Governing body'],pim:['Pimpinan','Leadership'],dir:['Direktorat','Directorate'],unit:['Unit/Divisi','Unit/Division'],fak:['Fakultas/Sekolah','Faculty/School'],dep:['Departemen ilmu','Science department'],prodi:['Program studi','Study program'],kk:['Kelompok riset','Research group']};
 const R=k=>L(...ROLES[k]),T=k=>L(...TYPES[k]);
+// E-Office hanya untuk pegawai aktif; Mahasiswa dan Orang Tua tidak punya akses
+const pakaiEOffice=u=>['super','fak','dosen','tpa'].includes(u.role);
+// Nama posisi bawaan bagi pegawai tanpa jabatan
+const jabBawaan=u=>({super:'Superadmin',fak:'Admin Fakultas',tpa:'TPA'})[u.role]||'Dosen';
 function seed(){
  const units=[];let n=0;const add=(p,t,nm,id)=>{id=id||'u'+(++n);units.push({id,p,t,n:nm});return id};
  add(null,'univ','Universitas Kita','root');
@@ -116,7 +133,7 @@ const opts=(a,v)=>a.map(([k,l])=>`<option value="${k}"${k==v?' selected':''}>${E
 const unitOpts=v=>opts(S.units.filter(u=>['univ','fak','prodi','dir','unit','dep'].includes(u.t)).map(u=>[u.id,u.n+(u.p&&u.p!='root'?' ('+un(u.p)+')':'')]),v);
 const inp=(id,l,v='')=>`<input id="${id}" aria-label="${l}" placeholder="${l}" value="${E(v)}">`;
 const btn=(a,l,x='',c='')=>`<button class="${c}" data-a="${a}" data-x="${x}">${l}</button>`;
-function form(u,reg){const roles=Object.keys(ROLES).filter(r=>reg?!['super','fak'].includes(r):me().role=='super'||!['super','fak'].includes(r));
+function form(u,reg){const roles=Object.keys(ROLES).filter(r=>reg?!['super','fak','ortu'].includes(r):me().role=='super'||!['super','fak'].includes(r));
  return `<div class="f"><select id="fr" aria-label="role">${opts(roles.map(r=>[r,R(r)]),u.role||'mhs')}</select>${inp('fn',L('Nama','Name'),u.name)}${inp('ft',L('Gelar','Degree'),u.title)}${inp('fi','NIDN / NIP / NIM',u.idn)}<select id="fu" aria-label="unit">${unitOpts(u.unit||'feb-d0-s1')}</select>${inp('fa',L('Alamat','Address'),u.addr)}${inp('fp',L('Nomor HP','Phone'),u.phone)}${inp('fs',L('Keahlian (dosen)','Expertise (lecturer)'),u.skill)}<input id="fw" type="password" aria-label="password" placeholder="${reg?L('Kata sandi (min. 6)','Password (min. 6)'):L('Kata sandi baru (opsional)','New password (optional)')}">${btn(reg?'register':'saveUser',reg?L('Daftar','Register'):L('Simpan akun','Save account'),'','p')}</div>`}
 function actions(){const a=inbox();return `<div class="c"><h2>${L('Perlu tindakan Anda','Needs your action')} (${a.filter(t=>t.status=='pending').length})</h2>${a.map(t=>`<div class="r">${badge(t.status)} <b>${L(...t.sub)}</b><br><small>${L('Dari','From')} ${nm(t.from)} ${L('kepada','to')} ${t.toUid?nm(t.toUid)+' ('+E(t.jab)+')':L('Admin Fakultas','Faculty Admin')}, ${dt(t.ts)}</small>${t.status=='pending'?`<div class="f">${inp('n'+t.id,L('Catatan (wajib jika menolak)','Note (required to reject)'))}${btn('ok',L('Setujui','Approve'),t.id,'p')}${btn('no',L('Tolak','Reject'),t.id)}</div>`:''}<details><summary>${L('Riwayat','History')}</summary>${t.hist.map(h=>`<small>${dt(h.ts)}, ${nm(h.by)}: ${E(h.act)}${h.note?' — '+E(h.note):''}</small><br>`).join('')}</details></div>`).join('')||`<small>${L('Belum ada antrean untuk konteks ini.','Nothing queued in this context.')}</small>`}</div>`}
 function profile(){const u=me(),bar=(l,v,m)=>`<div class="r">${l}: <b>${v}/${m}</b><div class="bar"><i style="width:${Math.min(100,v/m*100)}%"></i></div></div>`;
@@ -180,16 +197,16 @@ const mkTable=ids=>`<table><tr><th>${L('Kode','Code')}</th><th>${L('Mata kuliah'
 function siakad(){const u=me();
  if(u.role=='mhs'){const r=rec(u.id),s=r.st;let h='';
   if(s=='none'||s=='ukt_no')h=`<p>${L('Unggah bukti, atau kirim tanpa berkas untuk simulasi pelunasan.','Upload proof, or send without a file to simulate payment.')}</p><div class="f"><input type="file">${btn('pay',L('Kirim pembayaran UKT','Submit tuition payment'),'','p')}</div>`;
-  if(s=='ukt_ok'||s=='krs_no')h=`<p>${L('Maksimal','Maximum')} ${MAX} SKS</p>${S.mk.filter(c=>c.prodi==u.unit).map(c=>`<div class="r"><label><input type="checkbox" data-mk="${c.id}"> ${E(c.code+' '+c.name)} (${c.sks} SKS)</label></div>`).join('')}${btn('krs',L('Ajukan KRS','Submit course plan'),'','p')}`;
+  if(s=='ukt_ok'||s=='krs_no')h=`<p>${L('Maksimal','Maximum')} ${MAX} SKS. ${L('Total dipilih','Selected')}: <b id="sks">0</b> SKS</p>${daftarKrs(u)}${btn('krs',L('Ajukan KRS','Submit course plan'),'','p')}`;
   if(['krs_wait','krs_ok','ksm'].includes(s))h=`<h2>${s=='ksm'?'Kartu Studi Mahasiswa (KSM)':'KRS'}</h2><p>${E(u.name)}, ${E(u.idn)}, ${E(un(u.unit))}</p>${mkTable(r.mk)}`;
   return `<div class="c"><h2>SIAKAD: UKT → KRS → KSM → LMS</h2>${chip(s)}${stS(r,u)}${h}${hist(r)}</div>`}
  const list=S.users.filter(m=>m.role=='mhs'&&m.status=='ok'&&(u.role=='super'||u.role=='fak'&&fac(m)==u.unit||mayAct(m.id)||rec(m.id).hist.some(h=>h.by==u.id)));
- return `<div class="c"><h2>SIAKAD</h2><table><tr><th>${L('Mahasiswa','Student')}</th><th>Status</th><th>${L('Tindakan','Action')}</th></tr>${list.map(m=>{const r=rec(m.id);return `<tr><td>${E(m.name)}<br><small>${E(m.idn)}</small></td><td>${chip(r.st)}${stS(r,m)}${hist(r)}</td><td>${r.mk.length?`<small>${E(r.mk.join(', '))}</small><br>`:''}${r.proof?`<small>${E(r.proof)}</small>`:''}${mayAct(m.id)?`<div class="f">${inp('s'+m.id,L('Catatan','Note'))}${btn('yes',r.st=='krs_ok'?L('Terbitkan KSM','Issue KSM'):L('Setujui','Approve'),m.id,'p')}${r.st!='krs_ok'?btn('deny',L('Tolak','Reject'),m.id):''}</div>`:''}</td></tr>`}).join('')}</table></div>`}
+ return `<div class="c"><h2>SIAKAD</h2><table><tr><th>${L('Mahasiswa','Student')}</th><th>Status</th><th>${L('Tindakan','Action')}</th></tr>${list.map(m=>{const r=rec(m.id);return `<tr><td>${E(m.name)}<br><small>${E(m.idn)}</small></td><td>${chip(r.st)}${stS(r,m)}${hist(r)}</td><td>${r.mk.length?`<small>${r.mk.map(i=>{const c=course(i);return E(c?c.code+' '+c.name+' ('+c.sks+' SKS)':i)}).join('<br>')}</small><br>`:''}${r.proof?`<small>${E(r.proof)}</small>`:''}${mayAct(m.id)?`<div class="f">${inp('s'+m.id,L('Catatan','Note'))}${btn('yes',r.st=='krs_ok'?L('Terbitkan KSM','Issue KSM'):L('Setujui','Approve'),m.id,'p')}${r.st!='krs_ok'?btn('deny',L('Tolak','Reject'),m.id):''}</div>`:''}</td></tr>`}).join('')}</table></div>`}
 const area=(id,v)=>`<textarea id="${id}" rows="3" style="width:100%;font:inherit">${E(v)}</textarea>`;
 function courseForm(c){const k=c.id||'new';return `<div class="f">${inp('cc'+k,L('Kode','Code'),c.code)}${inp('cn'+k,L('Nama','Name'),c.name)}${inp('ck'+k,'SKS',c.sks)}${inp('cs'+k,'Semester',c.sem)}<select id="cp${k}">${opts(S.units.filter(x=>x.t=='prodi').map(x=>[x.id,x.n]),c.prodi||'feb-d0-s1')}</select><select id="cy${k}" aria-label="type">${opts(['LEC','LAB','TUT'].map(x=>[x,x]),c.type||'LEC')}</select>${inp('cw'+k,L('Bobot Tugas,UTS,UAS','Weights task,mid,final'),(c.w||[30,30,40]).join(','))}</div><small>CLO (${L('satu per baris','one per line')})</small>${area('cl'+k,(c.clo||[]).join('\n'))}${btn('saveMk',L('Simpan mata kuliah','Save course'),k,'p')}`}
 function lms(){const u=me(),teach=u.role=='dosen',list=S.mk.filter(c=>teach?c.dosen==u.id:enrolled(c).includes(u));
  return `${teach?`<div class="c"><details data-k="new"><summary>${L('Buat mata kuliah','Create course')}</summary>${courseForm({})}</details></div>`:''}${list.length?'':`<div class="c">${L('Belum ada kelas. Kelas mahasiswa muncul otomatis setelah KSM terbit.','No classes yet. Student classes appear once the KSM is issued.')}</div>`}<div class="g">${list.map(c=>card(c,teach)).join('')}</div>`}
-function card(c,teach){const u=me(),d=S.draft?.[c.id];return `<div class="c"><h2>${E(c.name)}</h2><small>${E(c.code)}, ${c.sks} SKS, Semester ${c.sem}, ${nm(c.dosen)}, ${enrolled(c).length} ${L('peserta','students')}</small><p>${c.clo.map((x,i)=>`CLO${i+1}: ${E(x)}`).join('<br>')}</p><details data-k="${c.id}"><summary>${L('Buka 16 sesi','Open 16 sessions')}</summary>${Object.entries(c.ses).map(([n,s])=>{const k=c.id+'_'+n,a=!teach&&sub(c.id,u.id).a[n],late=new Date(s.due+'T23:59:59')<new Date();return `<details data-k="${k}"><summary>${L('Sesi','Session')} ${n}${s.t?': '+E(s.t):''} <small>CLO${s.clo+1}</small></summary>${teach?`${area('m'+k,s.m)}<div class="f">${inp('t'+k,L('Tugas (kosongkan jika tidak ada)','Assignment (blank if none)'),s.t)}<input type="date" id="d${k}" value="${s.due}"><select id="o${k}">${opts(c.clo.map((x,i)=>[i,'CLO'+(i+1)]),s.clo)}</select>${btn('saveSes',L('Simpan sesi','Save session'),k)}</div>`:`<p>${E(s.m)}</p>${s.t?`<small>${L('Tenggat','Due')} ${s.due}</small>${a?`<p>${L('Terkumpul','Submitted')} ${dt(a.ts)}: ${E(a.text)} <b>${a.score??L('belum dinilai','not graded')}</b></p>`:late?`<p>${L('Tenggat lewat','Deadline passed')}</p>`:`<div class="f">${inp('j'+k,L('Jawaban atau tautan','Answer or link'))}${btn('send',L('Kumpulkan','Submit'),k,'p')}</div>`}`:''}`}</details>`}).join('')}</details>
+function card(c,teach){const u=me(),d=S.draft?.[c.id];return `<div class="c"><h2>${E(c.name)}</h2><small>${E(c.code)}, ${c.sks} SKS, Semester ${c.sem}, ${nm(c.dosen)}, ${enrolled(c).length} ${L('peserta','students')}</small><p>${c.clo.map((x,i)=>`CLO${i+1}: ${E(x)}`).join('<br>')}</p><details data-k="${c.id}"><summary>${L('Buka 16 sesi','Open 16 sessions')}</summary>${Object.entries(c.ses).map(([n,s])=>{const k=c.id+'_'+n,a=!teach&&sub(c.id,u.id).a[n],late=new Date(s.due+'T23:59:59')<new Date();return `<details data-k="${k}"><summary>${L('Sesi','Session')} ${n}${s.t?': '+E(s.t):''} <small>CLO${s.clo+1}</small></summary>${teach?`${area('m'+k,s.m)}<div class="f">${inp('t'+k,L('Tugas (kosongkan jika tidak ada)','Assignment (blank if none)'),s.t)}<input type="date" id="d${k}" value="${s.due}"><select id="o${k}">${opts(c.clo.map((x,i)=>[i,'CLO'+(i+1)]),s.clo)}</select>${btn('saveSes',L('Simpan sesi','Save session'),k)}</div>`:`<p>${E(s.m)}</p>${s.t?`<small>${L('Tenggat','Due')} ${s.due}</small>${a?`<p>${L('Terkumpul','Submitted')} ${dt(a.ts)}: ${E(a.text)} <b>${a.score??L('belum dinilai','not graded')}</b></p>`:late?`<p>${L('Tenggat lewat','Deadline passed')}</p>`:s.q?kuis(k,s):`<div class="f">${inp('j'+k,L('Jawaban atau tautan','Answer or link'))}${btn('send',L('Kumpulkan','Submit'),k,'p')}</div>`}`:''}`}</details>`}).join('')}</details>
 ${teach?`<details data-k="e${c.id}"><summary>${L('Edit mata kuliah','Edit course')}</summary>${courseForm(c)}</details><details data-k="ai${c.id}"><summary>Course AI Assistant (${L('simulasi','simulation')})</summary><div class="f">${[['clo','CLO'],['syl',L('Silabus','Syllabus')],['q',L('Soal','Questions')],['ev',L('Evaluasi','Evaluation')]].map(([k,l])=>btn('ai','Draf '+l,c.id+'_'+k)).join('')}</div>${d?`${area('ad'+c.id,d.text)}<small>${L('Draf templat, periksa dulu. CLO mengganti CLO; silabus mengisi materi 16 baris; soal menjadi tugas Sesi 4.','Template draft, review first. CLO replaces CLOs; syllabus fills 16 materials; questions become the Session 4 task.')}</small>${d.k!='ev'?btn('use',L('Terapkan','Apply'),c.id):''}`:''}</details>`:''}
 <details data-k="g${c.id}"><summary>${L('Nilai','Grades')} (${c.w.join('/')})</summary>${(teach?enrolled(c):[u]).map(m=>{const x=sub(c.id,m.id),f=x.final;return `<div class="r"><b>${E(m.name)}</b>: ${L('hitung otomatis','auto score')} ${score(c,m.id)}${f?`, <span class="b ok">${L('final','final')} ${f.v}</span> <small>${E(f.note)} ${dt(f.ts)}</small>`:''}${teach&&!f?`${tasks(c).map(n=>`<div class="f"><small>${E(c.ses[n].t)}: ${E(x.a[n]?.text||L('belum kumpul','not submitted'))}</small>${inp(`n${c.id}_${m.id}_${n}`,'0-100',x.a[n]?.score??'')}</div>`).join('')}<div class="f">${btn('grade',L('Simpan nilai','Save scores'),c.id+'_'+m.id)}${inp(`fv${c.id}_${m.id}`,L('Koreksi nilai akhir','Override final'))}${inp(`fn${c.id}_${m.id}`,L('Catatan','Note'))}${btn('final',L('Sahkan nilai','Approve grade'),c.id+'_'+m.id,'p')}</div>`:''}</div>`}).join('')}</details></div>`}
 const mine=id=>{const c=course(id);return c&&c.dosen==S.uid?c:null},num=v=>v!==''&&+v>=0&&+v<=100;
@@ -219,8 +236,8 @@ function init3(){if(S.letters)return;S.letters=[];S.svc=[];S.posts=[];S.tx=S.tx.
  const seedL=(u,j,unit,tj,subj)=>{if(user(u)&&user('budi'))S.letters.push({no:no('ND',unit),k:'ND',subj,body:'Contoh data demo.',att:'',from:{u,jab:j,unit},to:{u:'budi',jab:tj,unit:tj[0]=='K'&&tj[1]=='a'&&tj[2]=='p'?'feb-d0-s1':'feb-d0'},st:'sent',hist:[{by:u,ctx:j,to:'budi',toCtx:tj,st:'sent',ts:now(),note:''}]})};
  seedL('dewi','Sekprodi S1','feb-d0-s1','Kaprodi S1','Usulan jadwal kelas S1');seedL('rina','Dosen','feb','Kepala Departemen Ilmu','Permohonan izin seminar')}
 const no=(k,unit)=>`${String(S.letters.length+1).padStart(3,'0')}/${k}/${unit.toUpperCase()}/${['I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'][new Date().getMonth()]}/${new Date().getFullYear()}`;
-const posAll=()=>S.users.filter(u=>['dosen','tpa'].includes(u.role)&&u.status=='ok').flatMap(u=>(u.jab.length?u.jab:[[u.role=='tpa'?'TPA':'Dosen',u.unit]]).map(j=>({u:u.id,jab:j[0],unit:j[1]})));
-const myPos=()=>{const u=me(),j=jabNow();return{u:u.id,jab:j?j[0]:u.role=='tpa'?'TPA':'Dosen',unit:j?j[1]:u.unit}};
+const posAll=()=>S.users.filter(u=>pakaiEOffice(u)&&u.status=='ok').flatMap(u=>[...u.jab,...(u.role=='dosen'||!u.jab.length?[[jabBawaan(u),u.unit]]:[])].map(j=>({u:u.id,jab:j[0],unit:j[1]})));
+const myPos=()=>{const u=me(),j=jabNow();return{u:u.id,jab:j?j[0]:jabBawaan(u),unit:j?j[1]:u.unit}};
 const lvl=p=>[/^Rektor/,/^Wakil Rektor/,/^(Direktur|Dekan)/,/^Wakil Dekan/,/^(Kepala Dep|Ketua Kel)/,/^Kaprodi/,/^Sekprodi/].findIndex(r=>r.test(p.jab))+1||8;
 const fc=p=>p.unit.split('-')[0],isFac=f=>S.units.some(u=>u.id==f&&u.t=='fak');
 /* a adalah atasan langsung b */
@@ -235,13 +252,8 @@ function above(a,b){const l=lvl(b),same=fc(a)==fc(b);
   if(b.unit=='sekuniv')return a.jab=='Rektor';if(b.unit=='ditkur')return a.jab=='Direktur';
   return isFac(fc(b))?['Dekan','Wakil Dekan 1','Wakil Dekan 2'].includes(a.jab)&&same:a.jab=='Wakil Rektor 1'}
  return false}
-function targets(k){const m=myPos(),all=posAll().filter(p=>p.u!=m.u);
- const rel=p=>above(p,m)?L('Atasan','Superior'):above(m,p)?L('Bawahan','Subordinate'):lvl(p)==lvl(m)&&lvl(m)<8&&(lvl(m)<4||fc(p)==fc(m))?L('Setara','Peer'):/^TPA/.test(p.jab)&&(fc(p)==fc(m)||p.unit=='sekuniv')?L('Sekretariat/unit','Secretariat/unit'):'';
- let a=all.map(p=>({...p,r:rel(p)})).filter(p=>p.r);
- if(k=='PP')a=a.filter(p=>above(p,m));
- if(['ST','SK','DS'].includes(k))a=a.filter(p=>above(m,p));
- if(k=='disp')a=a.filter(p=>above(m,p)||/^TPA/.test(p.jab)&&(fc(p)==fc(m)||p.unit=='sekuniv'));
- return a}
+// Tujuan naskah bebas: semua pegawai aktif selain diri sendiri (parameter jenis tidak lagi membatasi)
+function targets(){const saya=S.uid;return posAll().filter(p=>p.u!=saya).map(p=>({...p,r:R(user(p.u).role)}))}
 const pk=p=>p.u+'|'+p.jab+'|'+p.unit,popt=a=>opts(a.map(p=>[pk(p),`${p.r}: ${user(p.u).name} — ${p.jab}`]),'');
 const holds=l=>{const m=myPos();return pk(l.to)==pk(m)},mineL=l=>pk(l.from)==pk(myPos());
 const actL=l=>holds(l)&&(['sent','disp','ok'].includes(l.st))&&!(l.st=='ok'&&!targets('disp').length);
@@ -263,9 +275,9 @@ const svForm=()=>{const k=SV[S.sk]?S.sk:'room';return `<div class="f"><label>${L
 const details=s=>(s.f||[]).map(([i,e,v])=>`${L(i,e)}: <b>${E(Array.isArray(v)?L(...v):v)}</b>`).join('<br>');
 const statement=s=>{const en=s.lg==1,u=user(s.by),p=fields('ket')[0][3];return `<p><b>${en?'Statement Letter':'Surat Keterangan'} ${E(s.no)}</b><br>${en?'To':'Kepada'}: ${E(s.item)}<br>${en?'This certifies that':'Menerangkan bahwa'} ${nm(s.by)} (${E(u?.idn)}), ${E(un(u?.unit))}, ${en?'is registered as active at':'tercatat aktif di'} ${E(S.pt.nama)}.${s.pur?' '+(en?'Issued for: ':'Dibuat untuk keperluan: ')+E(s.pur[en?1:0])+'.':''}</p>`};
 function services(){const u=me(),list=S.svc.map((s,i)=>[s,i]).filter(([s])=>s.by==u.id||officers(s).some(x=>x.id==u.id));
- return `<div class="c"><h2>${L('Layanan kampus','Campus services')}</h2>${['mhs','dosen'].includes(u.role)?`${svForm()}`:''}${list.map(([s,i])=>`<div class="r">${sc(s.st)} <b>${two(SV[s.k])}</b>: ${E(s.item)}<br><small>${nm(s.by)}${s.f?'':', '+E(s.date)+', '+E(s.need)}</small>${s.f?`<p>${details(s)}</p>`:''}${s.no?statement(s):''}${actS(s)?`<div class="f">${inp('vc'+i,L('Catatan','Note'))}${s.st=='new'?btn('sok',L('Setujui','Approve'),i,'p')+btn('sno',L('Tolak','Reject'),i):btn('sdone',s.k=='ket'?L('Terbitkan surat','Issue letter'):L('Tandai selesai','Mark done'),i,'p')}</div>`:''}${stV(s)}${trail(s.hist)}</div>`).join('')||`<p><small>${L('Belum ada permohonan.','No requests yet.')}</small></p>`}</div>`}
+ return `<div class="c"><h2>${L('Layanan kampus','Campus services')}</h2>${['mhs','dosen'].includes(u.role)?`${svForm()}`:''}${list.map(([s,i])=>`<div class="r">${sc(s.st)} <b>${two(SV[s.k])}</b>: ${E(s.item)}<br><small>${nm(s.by)}${s.f?'':', '+E(s.date)+', '+E(s.need)}</small>${s.f?`<p>${details(s)}</p>`:''}${s.no?statement(s):''}${s.st!='no'?`<p>${btn('pvd','Preview & Download PDF','srt:'+i)}</p>`:''}${actS(s)?`<div class="f">${inp('vc'+i,L('Catatan','Note'))}${s.st=='new'?btn('sok',L('Setujui','Approve'),i,'p')+btn('sno',L('Tolak','Reject'),i):btn('sdone',s.k=='ket'?L('Terbitkan surat','Issue letter'):L('Tandai selesai','Mark done'),i,'p')}</div>`:''}${stV(s)}${trail(s.hist)}</div>`).join('')||`<p><small>${L('Belum ada permohonan.','No requests yet.')}</small></p>`}</div>`}
 const office=()=>(['dosen','tpa'].includes(me().role)?letters():'')+(['dosen','tpa','mhs'].includes(me().role)?services():`<div class="c">${L('Modul ini untuk Dosen, TPA, dan Mahasiswa.','This module is for lecturers, staff and students.')}</div>`);
-function suara(){return `<div class="c"><h2>Suara Civitas</h2>${['dosen','tpa','mhs'].includes(me().role)?`<div class="f">${inp('pt1',L('Judul aspirasi','Title'))}</div>${area('pb1','')}${btn('post',L('Kirim aspirasi','Post'),'','p')}`:''}</div>${S.posts.map((p,i)=>`<div class="c"><h2>${E(p.title)}</h2><small>${nm(p.by)}, ${dt(p.ts)}</small><p>${E(p.body)}</p>${btn('up',L('Dukung','Upvote')+' '+p.up.length,i,p.up.includes(S.uid)?'p':'')}${p.com.map(c=>`<div class="r">${E(c.text)}<br><small>${nm(c.by)}, ${dt(c.ts)}</small></div>`).join('')}<div class="f">${inp('pc'+i,L('Tanggapan','Comment'))}${btn('com',L('Tanggapi','Reply'),i)}</div></div>`).join('')}`}
+function suara(){return `<div class="c"><h2>Suara Civitas</h2>${['dosen','tpa','mhs'].includes(me().role)?`<div class="f">${inp('pt1',L('Judul aspirasi','Title'))}</div>${area('pb1','')}<div class="f"><label>${L('Gambar (opsional)','Image (optional)')}<br><input type="file" accept="image/*" data-img></label></div>${btn('post',L('Kirim aspirasi','Post'),'','p')}`:''}</div>${S.posts.map((p,i)=>`<div class="c"><h2>${E(p.title)}</h2><small>${nm(p.by)}, ${dt(p.ts)}</small><p>${E(p.body)}</p>${p.img?.startsWith('data:image/')?`<img src="${E(p.img)}" alt="${E(p.title)}" style="max-width:100%;max-height:360px;border-radius:12px;display:block;margin-bottom:8px">`:''}${btn('up',L('Dukung','Upvote')+' '+p.up.length,i,p.up.includes(S.uid)?'p':'')}${p.com.map(c=>`<div class="r">${E(c.text)}<br><small>${nm(c.by)}, ${dt(c.ts)}</small></div>`).join('')}<div class="f">${inp('pc'+i,L('Tanggapan','Comment'))}${btn('com',L('Tanggapi','Reply'),i)}</div></div>`).join('')}`}
 function lact(i,st){const l=S.letters[i];if(!l||!actL(l))return;const note=V('ln'+i);if(st=='no'&&!note)return msg=L('Catatan wajib saat menolak.','A note is required to reject.');if(st=='done'?!/^TPA/.test(myPos().jab):/^TPA/.test(myPos().jab)||l.st=='ok')return;move(l,st,null,note)}
 function sact(i,st){const s=S.svc[i];if(!s||!actS(s)||(st=='done')!=(s.st=='ok'))return;const note=V('vc'+i);if(st=='no'&&!note)return msg=L('Catatan wajib saat menolak.','A note is required to reject.');
  if(st=='ok'&&s.k=='room'&&S.svc.some(x=>x!=s&&x.k=='room'&&x.st=='ok'&&x.date==s.date&&x.item.toLowerCase()==s.item.toLowerCase()&&(x.t0||'00:00')<(s.t1||'24:00')&&(s.t0||'00:00')<(x.t1||'24:00')))return msg=L('Ruang/barang sudah dipinjam pada waktu itu.','Already booked for that time.');
@@ -306,7 +318,7 @@ const dosens=ex=>S.users.filter(u=>u.role=='dosen'&&!ex.includes(u.id)).map(u=>[
 function taView(){const u=me(),mhs=u.role=='mhs',ids=mhs?[u.id]:Object.keys(S.ta).filter(i=>user(i)&&(mayTA(i)||S.ta[i].hist.some(h=>h.by==u.id)||[S.ta[i].pb,...S.ta[i].pg].includes(u.id)||u.role=='super'));
  return `<div class="c"><h2>${L('Tugas Akhir','Final project')}</h2>${mhs&&!S.ta[u.id]?`<p>${kind(u)}</p><div class="f">${inp('tt',L('Judul','Title'))}<select id="tp">${opts(dosens([]).filter(d=>user(d[0]).unit==fac(u)),'')}</select>${upl}${btn('taNew',L('Ajukan judul & proposal','Submit title & proposal'),'','p')}</div>`:''}${ids.filter(i=>S.ta[i]).map(i=>{const t=S.ta[i],m=user(i);return `<div class="r">${sc(t.st)} <b>${E(t.title)}</b><br><small>${kind(m)}, ${E(m.name)}. ${L('Pembimbing','Supervisor')}: ${nm(t.pb)}. ${t.pg.length?L('Penguji','Examiners')+': '+t.pg.map(nm).join(', ')+'. '+E(t.date)+', '+E(t.room):''}<br>${L('Berkas','File')}: ${E(t.file)}</small>${Object.entries(t.res).map(([k,r])=>`<br><small>${nm(k)}: ${r.score}, ${L(...RS[r.d])} — ${E(r.note)}</small>`).join('')}
  ${mhs&&t.st=='no'?`<div class="f">${inp('tt',L('Judul baru','New title'),t.title)}${upl}${btn('taRe',L('Ajukan ulang','Resubmit'),'','p')}</div>`:''}${mhs&&t.st=='rev'?`<div class="f">${upl}${btn('taRev',L('Unggah revisi','Upload revision'),'','p')}</div>`:''}
- ${mayTA(i)?`<div class="f">${t.st=='sched'?`<select id="g1">${opts(dosens([t.pb]),'')}</select><select id="g2">${opts(dosens([t.pb]),'maya')}</select><input type="date" id="gd">${inp('gr',L('Ruang sidang','Defense room'))}${btn('taSched',L('Tetapkan','Set schedule'),i,'p')}`:t.st=='exam'?`${inp('es'+i,L('Nilai 0-100','Score 0-100'))}<select id="ed${i}">${opts(RS.map((r,x)=>[x,L(...r)]),1)}</select>${inp('tn'+i,L('Catatan sidang','Defense notes'))}${btn('taExam',L('Simpan hasil','Save result'),i,'p')}`:`${inp('tn'+i,L('Catatan','Note'))}${btn('taOk',L(t.st=='sign'?'Sahkan':'Setujui',t.st=='sign'?'Ratify':'Approve'),i,'p')}${btn('taNo',L('Tolak','Reject'),i)}`}</div>`:''}${stT(t,m)}${trail(t.hist)}</div>`}).join('')}</div>`}
+ ${mayTA(i)?`<div class="f">${t.st=='sched'?`<select id="g1">${opts(dosens([t.pb]),'')}</select><select id="g2">${opts(dosens([t.pb]),'maya')}</select><input type="date" id="gd">${inp('gr',L('Ruang sidang','Defense room'))}${btn('taSched',L('Tetapkan','Set schedule'),i,'p')}`:t.st=='sempro'?`${inp('es'+i,L('Nilai 0-100','Score 0-100'))}${inp('tn'+i,L('Catatan seminar','Seminar notes'))}${btn('spOk',L('Setujui proposal','Pass proposal'),i,'p')}${btn('spNo',L('Ulang seminar','Repeat'),i)}`:t.st=='exam'?`${inp('es'+i,L('Nilai 0-100','Score 0-100'))}<select id="ed${i}">${opts(RS.map((r,x)=>[x,L(...r)]),1)}</select>${inp('tn'+i,L('Catatan sidang','Defense notes'))}${btn('taExam',L('Simpan hasil','Save result'),i,'p')}`:`${inp('tn'+i,L('Catatan','Note'))}${btn('taOk',L(t.st=='sign'?'Sahkan':'Setujui',t.st=='sign'?'Ratify':'Approve'),i,'p')}${btn('taNo',L('Tolak','Reject'),i)}`}</div>`:''}${stT(t,m)}${trail(t.hist)}</div>`}).join('')}</div>`}
 function gradView(){const u=me(),mhs=u.role=='mhs',akd=u.role=='tpa'&&J()[0]=='TPA Kurikulum & Akademik';
  const panel=akd?`<div class="c"><h2>${L('Pengaturan wisuda','Graduation settings')}</h2><div class="f">${inp('wn',L('Periode/gelombang','Period'))}<input type="date" id="wd">${inp('wl',L('Lokasi','Venue'))}${inp('wk',L('Kuota','Quota'))}</div>${area('wpr','')}<small>${L('Persiapan wisuda, satu per baris','Preparation list, one per line')}</small><br>${btn('wpAdd',L('Simpan periode','Save period'),'','p')}</div>`:'';
  const periods=`<div class="c"><h2>${L('Jadwal wisuda','Graduation schedule')}</h2>${S.wp.map((p,x)=>`<div class="r"><b>${E(p.name)}</b>, ${E(p.date)}, ${E(p.loc)} (${Object.values(S.wis).filter(w=>w.p==x).length}/${p.kuota})<br><small style="white-space:pre-line">${E(p.prep)}</small></div>`).join('')}</div>`;
@@ -317,7 +329,7 @@ function gradView(){const u=me(),mhs=u.role=='mhs',akd=u.role=='tpa'&&J()[0]=='T
  ${mayY(i)?`<div class="f">${inp('yn'+i,L('Catatan','Note'))}${btn('yOk',y.st=='tpa'?L('Verifikasi berkas','Verify documents'):L('Nyatakan lulus','Declare graduated'),i,'p')}${btn('yNo',L('Tolak','Reject'),i)}</div>`:''}
  ${mhs&&y?.st=='lulus'&&!w?`<div class="f"><select id="ws">${opts(S.wp.map((p,x)=>[x,p.name+' '+p.date]),0)}</select><select id="wss">${opts([['Pagi',L('Sesi pagi','Morning')],['Siang',L('Sesi siang','Afternoon')]],'Pagi')}</select>${btn('wReg',L('Daftar wisuda','Register'),'','p')}</div>`:''}
  ${w?`<br><small>${L('Bebas pustaka','Library')}: ${w.lib?'✓':'…'} ${L('Bebas keuangan','Finance')}: ${w.fin?'✓':'…'}</small>`:''}${mayW(i)?`<div class="f">${btn('wOk',L('Nyatakan bebas tanggungan','Clear student'),i,'p')}${btn('wNo',L('Tolak','Reject'),i)}</div>`:''}
- ${w?.st=='tiket'?`<div class="c tk"><h2>${L('Undangan Wisuda','Graduation ticket')} ${w.no}</h2>${E(m.name)} (${E(m.idn)})<br>${E(p.name)}, ${E(p.date)}, ${E(p.loc)}, ${E(w.ses)}</div>`:''}${stG(y,w,m)}${y?trail(y.hist):''}${w?trail(w.hist):''}</div>`}).join('')}</div>`+periods}
+ ${w?.st=='tiket'?`<div class="c tk"><h2>${L('Undangan Wisuda','Graduation ticket')} ${w.no}</h2>${E(m.name)} (${E(m.idn)})<br>${E(p.name)}, ${E(p.date)}, ${E(p.loc)}, ${E(w.ses)}</div>`:''}<div class="f">${y?.skl?btn('pvd','Preview & Download PDF SKL','skl:'+i):''}${w?.st=='tiket'?btn('pvd',L('Preview & Download PDF Undangan','Invitation PDF'),'wis:'+i):''}</div>${stG(y,w,m)}${y?trail(y.hist):''}${w?trail(w.hist):''}</div>`}).join('')}</div>`+periods}
 const mayP=p=>p.st=='wait'&&p.by!=S.uid&&(J()[0]=='Ketua Kelompok Riset'&&J()[1]==p.kk||isAk(user(p.by)||{unit:''}));
 function pubView(){const u=me(),list=S.pub.map((p,i)=>[p,i]).filter(([p])=>p.by==u.id||mayP(p)||p.hist.some(h=>h.by==u.id));
  return `<div class="c"><h2>${L('Publikasi & KUM','Publications & credit points')}</h2>${u.role=='dosen'?`<div class="f"><select id="pk">${opts(PT.map((t,x)=>[x,L(t[0],t[1])+' (+'+t[2]+')']),0)}</select>${inp('pj',L('Judul karya','Title'))}${inp('pv',L('Nama jurnal/penerbit/nomor HKI','Journal/publisher/IP number'))}${inp('py',L('Tahun','Year'),'2026')}<select id="pg">${opts(S.units.filter(x=>x.t=='kk').map(x=>[x.id,x.n]),u.unit+'-k0')}</select>${btn('pubNew',L('Ajukan','Submit'),'','p')}</div><small>${L('Bobot KUM bersifat ilustratif.','Credit weights are illustrative.')}</small>`:''}${list.map(([p,i])=>`<div class="r">${sc(p.st)} <b>${E(p.title)}</b><br><small>${L(PT[p.k][0],PT[p.k][1])}, ${E(p.venue)}, ${E(p.year)}, ${nm(p.by)}, ${E(un(p.kk))}</small>${mayP(p)?`<div class="f">${inp('pn'+i,L('Catatan','Note'))}${btn('pubOk',L('Verifikasi','Verify'),i,'p')}${btn('pubNo',L('Tolak','Reject'),i)}</div>`:''}${stP(p)}${trail(p.hist)}</div>`).join('')}</div>`}
@@ -333,7 +345,7 @@ Object.assign(A,{
  taRe:()=>{const t=S.ta[S.uid];if(t?.st!='no'||!V('tt'))return;Object.assign(t,{title:V('tt'),file:file(),a:{}});h4(t,'prop',user(t.pb).name+' + Ketua KK')},
  taRev:()=>{const t=S.ta[S.uid];if(t?.st!='rev')return;t.file=file();t.sg={};h4(t,'sign','Pembimbing, Penguji, Kaprodi')},
  taOk:i=>taAct(i,true),taNo:i=>taAct(i,false),
- taSched:i=>{const t=S.ta[i];if(!t||t.st!='sched'||!mayTA(i))return;const g=[V('g1'),V('g2')];if(!g[0]||g[0]==g[1]||!V('gd')||!V('gr'))return msg=L('Pilih 2 penguji berbeda, tanggal, dan ruang.','Pick 2 different examiners, a date and a room.');Object.assign(t,{pg:g,date:V('gd'),room:V('gr'),res:{}});h4(t,'exam','Penguji & Pembimbing')},
+ taSched:i=>{const t=S.ta[i];if(!t||t.st!='sched'||!mayTA(i))return;const g=[V('g1'),V('g2')];if(!g[0]||g[0]==g[1]||!V('gd')||!V('gr'))return msg=L('Pilih 2 penguji berbeda, tanggal, dan ruang.','Pick 2 different examiners, a date and a room.');Object.assign(t,{pg:g,date:V('gd'),room:V('gr'),res:{}});t.sp={};h4(t,t.lulusSP?'exam':'sempro','Penguji & Pembimbing')},
  taExam:i=>{const t=S.ta[i];if(!t||t.st!='exam'||!mayTA(i))return;const v=V('es'+i),note=V('tn'+i);if(!num(v)||!note)return need();t.res[S.uid]={score:+v,d:+V('ed'+i),note};const all=[t.pb,...t.pg];let st='exam';if(all.every(x=>t.res[x])){const d=Math.max(...all.map(x=>t.res[x].d));st=['sign','rev','sched'][d]}h4(t,st,user(i).name,note)},
  yReg:()=>{const i=S.uid;if(S.ta[i]?.st!='tadone'||S.yud[i]&&S.yud[i].st!='no')return;const y=S.yud[i]||(S.yud[i]={kind:'Yudisium',hist:[]});y.file=file();h4(y,'tpa','TPA Fakultas')},
  yOk:i=>yAct(i,true),yNo:i=>yAct(i,false),
@@ -376,7 +388,7 @@ function vacancies(u){const f=u.unit.split('-')[0];if(u.role=='tpa')return [['Ke
  return d.concat(o).filter(v=>!holder(...v)&&!u.past.includes('x:'+v.join('@')))}
 function jchecks(u,[j,un_]){const m=minJ(j),done=u.misi||0,need=m>=4?2:m==3?1:0,a=[[`JJA min. ${JJ[m]}`,u.jja>=m],[`KPI ${u.kpi}/70`,u.kpi>=70],[`XP ${u.xp}/${m*50}`,u.xp>=m*50],[L('Misi selesai','Missions')+` ${done}/${need}`,done>=need],[L('Pengalaman jabatan','Held a position'),m<3||u.past.length>0||u.jab.length>0],['BKD',u.bkd],[L('Lowongan','Vacancy'),!holder(j,un_)]];
  if(j=='Kepala Departemen Ilmu')a.push([L('Sedang Kaprodi di departemen ini','Program head in this department'),u.jab.some(x=>x[0].startsWith('Kaprodi')&&x[1].startsWith(un_))]);return a}
-const eligible=u=>vacancies(u).filter(v=>jchecks(u,v).every(c=>c[1])).sort((a,b)=>minJ(b[0])-minJ(a[0])).slice(0,3);
+const eligible=u=>vacancies(u).filter(v=>jchecks(u,v).every(c=>c[1])&&!cek(u,...v)&&!(S.usul||[]).some(o=>o.st=='wait'&&o.u==u.id&&o.j==v[0]&&o.unit==v[1])).sort((a,b)=>minJ(b[0])-minJ(a[0])).slice(0,3);
 function assign(u,j,unit){u.jab.push([j,unit]);S.since[u.id+'|'+j]=S.sem;log(`Jabatan: ${u.name} → ${j} (${un(unit)})`)}
 function release(u,i,why){const[j,unit]=u.jab[i];u.jab.splice(i,1);u.past.push(`${j}, ${un(unit)} (${why})`);log(`Jabatan berakhir: ${u.name}, ${j}: ${why}`)}
 function cv(u){const ta=Object.values(S.ta).filter(t=>t.pb==u.id).length,pb=S.pub.filter(p=>p.by==u.id&&p.st=='ver');
@@ -391,9 +403,7 @@ function career(){const u=me5();if(retired(u))return `<div class="c">${L('Anda t
   h+=`<div class="c"><h2>JJA: ${JJ[u.jja]}</h2>${u.jja<4&&!a?`<p>${ticks(checks(u,t))}</p><button class="p" data-a="jReq" ${checks(u,t).every(c=>c[1])?'':'disabled'}>${L('Ajukan Kenaikan ke','Apply for')} ${JJ[t]}</button>`:''}
   ${g?`<div class="c tk"><h2>${L('SK & Undangan Pengukuhan','Inauguration decree & invitation')} ${g.no}</h2>${E(u.name)}<br>${E(g.date||S.pkp[g.p]?.date)}, ${E(g.loc||S.pkp[g.p]?.loc)}</div>`:''}${mine.map(x=>`<p>${sc(x.st)} ${JJ[x.to]}</p>${stJ(x)}${trail(x.hist)}`).join('')}</div>`}
  const offers=eligible(u),next=vacancies(u).filter(v=>!offers.includes(v)).slice(0,3);
- h+=`<div class="c"><h2>${L('Tawaran jabatan (rekomendasi sistem)','Position offers (system recommendation)')}</h2>${offers.map(v=>`<div class="r"><b>${E(v[0])}</b>, ${E(un(v[1]))}<br>${ticks(jchecks(u,v))}${cek(u,...v)?`<br><small style="color:#b91c1c">${E(cek(u,...v))}</small>`:''}<div class="f">${v[0]=='Rektor'?`<select id="lob">${opts([['a',L('Paparkan visi dan data ke Senat','Present vision and data to Senate')],['b',L('Janjikan kursi ke fraksi','Promise posts to factions')],['c',L('Andalkan reputasi saja','Rely on reputation')]],'c')}</select>`:''}${btn('take',v[0]=='Rektor'?L('Ikuti pemilihan Senat','Run in Senate election'):L('Terima','Accept'),v.join('@'),'p')}${btn('decline',L('Tolak (XP -10, KPI -2)','Decline (XP -10, KPI -2)'),v.join('@'))}</div></div>`).join('')||`<small>${L('Belum ada tawaran yang syaratnya terpenuhi.','No offers meet the requirements yet.')}</small>`}<details data-k="vac"><summary>${L('Lowongan lain dan syaratnya','Other vacancies')}</summary>${next.map(v=>`<div class="r">${E(v[0])}, ${E(un(v[1]))}<br>${ticks(jchecks(u,v))}</div>`).join('')}</details></div>`;
- const j=jabNow(),k=j&&mkey(j[0]);
- if(k){const key=u.id+'|'+j[0];h+=`<div class="c"><h2>${L('Misi jabatan','Position missions')}: ${E(j[0])}</h2><small>${L('Periode','Term')} ${1+Math.floor((S.sem-(S.since[key]||0))/8)}/2. ${L('Pilihan punya dampak berbeda pada energi dan pilar kampus.','Choices differ in energy and campus impact.')}</small>${M[k].map((s,n)=>{const[p,q,...o]=s.split('|'),id=key+'|'+n,c=S.done[id];return `<div class="r"><b>${E(q)}</b> <small>${L(...PIL[p])}</small><div class="f">${c!=null?`<small>${L('Diputuskan','Decided')}: ${E(o[c])}</small>`:[0,1,2].map(x=>(x+n)%3).map((x,z)=>btn('misi','ABC'[z]+'. '+E(o[x]),n+':'+x)).join('')}</div></div>`}).join('')}</div>`}
+ if(offers.length)h+=`<div class="c"><h2>${L('Tawaran jabatan (rekomendasi sistem)','Position offers (system recommendation)')}</h2>${offers.map(v=>`<div class="r"><b>${E(v[0])}</b>, ${E(un(v[1]))}<br>${ticks(jchecks(u,v))}${cek(u,...v)?`<br><small style="color:#b91c1c">${E(cek(u,...v))}</small>`:''}<div class="f">${v[0]=='Rektor'?`<select id="lob">${opts([['a',L('Paparkan visi dan data ke Senat','Present vision and data to Senate')],['b',L('Janjikan kursi ke fraksi','Promise posts to factions')],['c',L('Andalkan reputasi saja','Rely on reputation')]],'c')}</select>`:''}${btn('take',v[0]=='Rektor'?L('Ikuti pemilihan Senat','Run in Senate election'):L('Terima','Accept'),v.join('@'),'p')}${btn('decline',L('Tolak (XP -10, KPI -2)','Decline (XP -10, KPI -2)'),v.join('@'))}</div></div>`).join('')||`<small>${L('Belum ada tawaran yang syaratnya terpenuhi.','No offers meet the requirements yet.')}</small>`}</div>`;
  return h+`<div class="c"><h2>${L('Skor kinerja kampus','Campus performance')}</h2>${scores()}</div><details data-k="cv"><summary>CV</summary>${cv(u)}</details>`}
 function bkd(u){const t=h=>h.by==u.id&&h.ts>S.closeTs,teach=S.mk.filter(c=>c.dosen==u.id).reduce((a,c)=>a+c.sks,0),ta=Object.values(S.ta).filter(x=>x.hist.some(t)).length,pb=S.pub.filter(p=>p.by==u.id&&p.st=='ver'&&p.hist.some(h=>h.ts>S.closeTs)).length,eo=Math.min(3,S.letters.filter(l=>l.hist.some(t)).length),ms=u.misiSem||0;return{teach,ta,eo,load:teach+ta*2+pb*3+eo+ms+(u.jab.length?6:0)}}
 function closeSem(){if(me().role!='super'||!sure('close'))return;S.users.forEach(u=>{up5(u);if(!['dosen','tpa'].includes(u.role)||retired(u))return;
@@ -426,7 +436,7 @@ function stepper(st,i,bad){return `<ol class="st">${st.map((s,n)=>`<li class="${
 const stS=(r,m)=>stepper([['UKT','Tuition',['none','ukt_no'].includes(r.st)?m.name:'TPA Keuangan'],['KRS','Course plan',r.st=='krs_wait'?'Dosen Wali / Kaprodi':m.name],['KSM','KSM','TPA Akademik'],['Masuk LMS','LMS access','LMS']],{none:0,ukt_wait:0,ukt_no:0,ukt_ok:1,krs_wait:1,krs_no:1,krs_ok:2,ksm:4}[r.st],/_no/.test(r.st));
 const stL=l=>{const w=(user(l.to.u)?.name||'-')+' ('+l.to.jab+')';return stepper([['Draf','Draft',l.from.jab],['Terkirim','Sent',l.from.jab],['Ditinjau','Review',w],['Disposisi','Forwarding',w],['Arsip/Selesai','Archive','TPA / '+w]],{draft:0,sent:2,disp:3,ok:4,no:2,done:5}[l.st],l.st=='no')};
 const stV=s=>stepper([['Diajukan','Submitted',user(s.by)?.name],['Ditinjau','Review',SV[s.k][2]],['Diproses','Processing',SV[s.k][2]],['Selesai','Done',SV[s.k][2]]],{new:1,no:1,ok:2,done:4}[s.st],s.st=='no');
-const stT=(t,m)=>stepper([['Pengajuan Judul','Title',m.name],['Persetujuan Pembimbing & KK','Supervisor & group','Pembimbing & Ketua Kelompok Riset'],['Penguji & Jadwal','Schedule','TPA / Kaprodi'],['Sidang & Catatan','Defense','Penguji & Pembimbing'],['Revisi','Revision',m.name],['Pengesahan','Ratification','Pembimbing, Penguji, Kaprodi']],{prop:1,no:1,sched:2,exam:3,rev:4,sign:5,tadone:6}[t.st],t.st=='no');
+const stT=(t,m)=>stepper([['Pengajuan Judul & Proposal','Title & proposal',m.name],['Approval Dosen Pembimbing & KK','Supervisor approval','Pembimbing & Ketua Kelompok Riset'],['Penetapan Dosen Penguji & Jadwal','Examiners & schedule','TPA / Kaprodi'],['Seminar Proposal','Proposal seminar','Pembimbing & Penguji'],['Sidang Akhir','Final defense','Penguji & Pembimbing'],['Revisi','Revision',m.name],['Pengesahan','Ratification','Pembimbing, Penguji, Kaprodi']],{prop:1,no:1,sched:2,sempro:3,exam:4,rev:5,sign:6,tadone:7}[t.st],t.st=='no');
 const stG=(y,w,m)=>stepper([['Daftar Yudisium','Register',m.name],['Verifikasi TPA','Staff check','TPA Fakultas'],['Sidang Yudisium','Yudisium','Kaprodi / Dekan'],['Daftar Wisuda','Ceremony registration',m.name],['Bebas Tanggungan','Clearance','Perpustakaan & Keuangan'],['Tiket Wisuda','Ticket','Dit. Kurikulum']],w?(w.st=='tiket'?6:4):!y?0:{tpa:1,no:1,kp:2,lulus:3}[y.st],y?.st=='no');
 const stP=p=>stepper([['Diajukan','Submitted',nm(p.by)],['Verifikasi','Verification','Ketua KK / TPA'],['KUM Bertambah','Credit added','Sistem']],{wait:1,no:1,ver:3}[p.st],p.st=='no');
 function stJ(a){const N=['Pengajuan','Application',user(a.u)?.name],T=['Verifikasi TPA','Staff check','TPA Fakultas'],F=['Senat Fakultas','Faculty Senate','Senat Akademik Fakultas'],bad=a.st=='no',k=bad?[...a.hist].reverse().find(h=>h.st!='no').st:a.st;
@@ -439,7 +449,7 @@ Object.assign(A,{
  gbSet:i=>{const a=S.jja[i],d=V('gbd'+i),l=V('gbl'+i),n=V('gn'+i);if(!a||!['jsuok','orasi'].includes(a.st)||a.u==S.uid||J()[0]!='Dewan Guru Besar')return;if(!d||!l||!n)return msg=L('Isi tanggal, lokasi, dan catatan pengukuhan.','Fill in the date, venue and note.');const c=user(a.u);Object.assign(a,{date:d,loc:l,no:`SK-GB/${new Date().getFullYear()}/${+i+1}`});c.jja=4;c.title='Prof. '+c.title.replace(/^Prof\. |(, )?(Lektor Kepala|Guru Besar)/g,'')+', Guru Besar';jh(a,'kukuh',c.name,n)},
  wNo:i=>{const w=S.wis[i];if(!w||!mayW(i))return;log('Wisuda ditolak: '+user(i).name);delete S.wis[i]}
 });
-document.addEventListener('keydown',e=>{if(e.key=='Escape'&&(UI.launch||UI.bell)){UI.launch=UI.bell=false;render()}});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&(UI.launch||UI.bell||UI.gp)){UI.launch=UI.bell=UI.gp=false;render()}});
 document.addEventListener('click',e=>{if(e.target.dataset?.bg){UI.launch=false;return render()}const b=e.target.closest('[data-a]');if(!b)return;if(/^pv/.test(b.dataset.a))return preview(b);if(CONF[b.dataset.a]&&!b.dataset.ok&&!b.disabled)return ask(b);const q=s=>[...document.querySelectorAll(s)],keep=q('input[id],select[id],textarea[id]').map(i=>[i.id,i.value]),op=q('details[data-k]').map(d=>[d.dataset.k,d.open]);A[b.dataset.a](b.dataset.x);const fail=msg&&!(b.dataset.a=='req'&&msg.endsWith('.')&&/terkirim|sent/.test(msg));save();render();if(fail)keep.forEach(([i,v])=>{if($(i))$(i).value=v});op.forEach(([k,o])=>q('details[data-k]').forEach(d=>{if(d.dataset.k==k)d.open=o}))});
 document.addEventListener('change',e=>{if(e.target.id=='per')UI.per=+e.target.value;else if(e.target.id=='vk')S.sk=e.target.value;else if(e.target.id=='lk')S.kind=e.target.value;else if(e.target.id=='cx')S.ctx=+e.target.value;else return;save();render()});
 let UI={};
@@ -454,51 +464,54 @@ const prog=p=>`<div class="pg"><div class="bar"><i style="width:${p}%"></i></div
 const tabOf=(v,d)=>(S.tab||{})[v]||d;
 const period=i=>`${i%2?L('Ganjil','Odd'):L('Genap','Even')} ${2026+Math.ceil(i/2)}/${2027+Math.ceil(i/2)}`;
 function cProg(c,u){const n=tasks(c).length,m=u.role=='dosen'?enrolled(c):[u];if(!n||!m.length)return 0;let d=0;m.forEach(x=>tasks(c).forEach(t=>{const a=sub(c.id,x.id).a[t];if(a&&(u.role!='dosen'||a.score!=null))d++}));return Math.round(d/(n*m.length)*100)}
-const myCourses=u=>S.mk.filter(c=>u.role=='dosen'?c.dosen==u.id:enrolled(c).includes(u));
+const myCourses=u=>{if(u.role=='ortu')u=user(u.child)||u;return S.mk.filter(c=>u.role=='dosen'?c.dosen==u.id:enrolled(c).includes(u))};
 function lmsView(){const u=me(),teach=u.role=='dosen',t=tabOf('lms','ALL'),per=UI.per??S.sem,all=myCourses(u).filter(c=>(c.p||0)<=per),open=all.find(c=>c.id==UI.open);
  const sel=`<label>${L('Periode Semester','Running Period')}<br><select id="per">${opts(Array.from({length:S.sem+1},(_,i)=>[i,period(i)]),per)}</select></label>`;
  if(t=='nilai')return title(L('Penilaian','Assessment'),sel)+`<div class="c"><table>${all.flatMap(c=>(teach?enrolled(c):[u]).map(m=>`<tr><td>${E(c.name)}</td><td>${E(m.name)}</td><td>${sub(c.id,m.id).final?.v??score(c,m.id)+' ('+L('sementara','provisional')+')'}</td></tr>`)).join('')}</table></div>`;
  if(open)return title(E(open.name),btn('open',L('Kembali ke daftar','Back to list'),''))+card(open,teach);
  const list=all.filter(c=>t=='ALL'||(c.type||'LEC')==t);
- return title(L('Mata Kuliah Saya','My Courses'),sel)+tabs('lms',['ALL','LEC','LAB','TUT'].map(k=>[k,k]),t)+(teach?`<div class="c"><details data-k="new"><summary>${L('Buat mata kuliah','Create course')}</summary>${courseForm({})}</details></div>`:'')+(list.length?`<div class="g3">${list.map(c=>`<div class="c"><small>${ic('book')} ${E(c.code)}, ${c.type||'LEC'}, ${c.sks} SKS</small><h2>${E(c.name)}</h2><small>${ic('user')} ${nm(c.dosen)}<br>${enrolled(c).length} ${L('peserta','students')}</small><p>${btn('open',L('Buka kelas','Open class'),c.id,'p')}</p>${prog(cProg(c,u))}</div>`).join('')}</div>`:`<div class="c">${L('Belum ada kelas pada kategori ini. Kelas mahasiswa muncul setelah KSM terbit.','No classes in this category. Student classes appear once the KSM is issued.')}</div>`)}
-function schedView(){const u=me(),r=[];myCourses(u).forEach(c=>tasks(c).forEach(n=>r.push([c.ses[n].due,c.name+': '+c.ses[n].t])));
+ return title(L('Mata Kuliah Saya','My Courses'),sel)+tabs('lms',[...['ALL','LEC','LAB','TUT'].map(k=>[k,k]),...(u.role=='mhs'?[['grup','Kelompok']]:[])],t)+(teach?`<div class="c"><details data-k="new"><summary>${L('Buat mata kuliah','Create course')}</summary>${courseForm({})}</details></div>`:'')+(list.length?`<div class="g3">${list.map(c=>`<div class="c"><small>${ic('book')} ${E(c.code)}, ${c.type||'LEC'}, ${c.sks} SKS</small><h2>${E(c.name)}</h2><small>${ic('user')} ${nm(c.dosen)}<br>${enrolled(c).length} ${L('peserta','students')}</small><p>${btn('open',L('Buka kelas','Open class'),c.id,'p')}</p>${prog(cProg(c,u))}</div>`).join('')}</div>`:`<div class="c">${L('Belum ada kelas pada kategori ini. Kelas mahasiswa muncul setelah KSM terbit.','No classes in this category. Student classes appear once the KSM is issued.')}</div>`)}
+function schedView(){const u=me().role=='ortu'?user(me().child)||me():me(),r=[];myCourses(u).forEach(c=>tasks(c).forEach(n=>r.push([c.ses[n].due,c.name+': '+c.ses[n].t])));
  Object.entries(S.ta).forEach(([i,t])=>{if(t.date&&[i,t.pb,...t.pg].includes(u.id))r.push([t.date,L('Sidang TA ','Defense ')+(user(i)?.name||'')+', '+t.room])});
  if(S.wis[u.id])r.push([S.wp[S.wis[u.id].p].date,L('Wisuda','Graduation')]);
  return title(L('Jadwal','Schedule'))+`<div class="c"><table>${r.sort().map(x=>`<tr><td>${E(x[0])}</td><td>${E(x[1])}</td></tr>`).join('')||`<tr><td>${L('Belum ada jadwal.','Nothing scheduled.')}</td></tr>`}</table></div>`}
 function content(u){const v=view;
  if(v=='home')return dash();if(v=='lms')return lmsView();if(v=='sched')return schedView();if(v=='news')return title(L('Pengumuman','Announcements'))+news();
  if(v=='me')return title(L('Profil','Profile'))+profile()+btn('out',L('Keluar','Sign out'));
- if(v=='siakad'){const s=S.sub||'krs';return title('SIAKAD')+tabs('siakad',[['krs','UKT & KRS'],['ta',L('Tugas Akhir','Final project')],['grad','Yudisium & '+L('Wisuda','Graduation')]],s)+(s=='ta'?taView():s=='grad'?gradView():siakad())}
- if(v=='office'){const boxes=['dosen','tpa'].includes(u.role)?[['in',L('Kotak masuk','Inbox')],['disp',L('Disposisi','Forwarded')],['sent',L('Terkirim','Sent')],['arc',L('Arsip','Archive')]]:[],t=tabOf('office',boxes.length?'in':'svc');return title('E-Office & '+L('Layanan','Services'))+tabs('office',[...boxes,['svc',L('Layanan','Services')]],t)+(t=='svc'?services():boxes.length?letters():'')}
- if(v=='career'&&['dosen','tpa'].includes(u.role)){const t=tabOf('career','jja');return title(L('Karier & JJA','Career & Rank'))+tabs('career',[['jja',L('JJA & Jabatan','Rank & Positions')],['pub',L('Publikasi','Publications')]],t)+(t=='pub'?pubView():career())}
+ if(v=='siakad'){const s=S.sub||'krs';return title('SIAKAD')+tabs('siakad',[['krs','UKT & KRS'],['ta',L('Tugas Akhir','Final project')],['grad','Yudisium & '+L('Wisuda','Graduation')],...(akses(u)?[['eku','Ekuivalensi']]:[])],s)+(s=='ta'?taView():s=='grad'?gradView():s=='eku'&&akses(u)?ekuView():siakad())}
+ if(v=='office'){const pegawai=pakaiEOffice(u),boxes=pegawai?[['in',L('Kotak masuk','Inbox')],['disp',L('Disposisi','Forwarded')],['sent',L('Terkirim','Sent')],['arc',L('Arsip','Archive')]]:[],t=pegawai?tabOf('office','in'):'svc';return title(pegawai?'E-Office & '+L('Layanan','Services'):L('Layanan Kampus','Campus Services'))+(pegawai?tabs('office',[...boxes,['svc',L('Layanan','Services')]],t):'')+(t=='svc'?services():letters())}
+ if(v=='career'&&['dosen','tpa'].includes(u.role)){const t=tabOf('career','jja');return title(L('Karier & JJA','Career & Rank'))+tabs('career',[['jja',L('JJA & Jabatan','Rank & Positions')],['agd',L('Agenda & Tindak Lanjut','Agenda & Follow-up')],['pub',L('Publikasi','Publications')]],t)+(t=='pub'?pubView():t=='agd'?agendaCard()||`<div class="c">${L('Agenda muncul untuk pemegang jabatan.','Agenda appears for position holders.')}</div>`:career())}
  return title(v=='suara'?'Suara Civitas':v=='struct'?L('Struktur Organisasi','Organization'):v=='acc'?L('Akun','Accounts'):'Audit & '+L('Simulasi','Simulation'))+body(u)+(v=='struct'||v=='acc'?jabCard(u):'')+(v=='audit'&&u.role=='super'?`<div class="c">${btn('qt',(S.quick===false?L('Aktifkan','Enable'):L('Matikan','Disable'))+' Quick Switch Demo')}</div>`:'')}
-function side(u){const m=modOf(view),it=(v,l,i)=>{const[a,b]=v.split(':'),on=view==a&&(!b||(a=='siakad'?S.sub||'krs':tabOf(a,a=='lms'?'ALL':a=='office'?'in':'jja'))==b);return `<button class="${on?'on':''}" data-a="go" data-x="${v}">${ic(i)}<span>${l}</span></button>`};
+function side(u){const m=modOf(view),it=(v,l,i)=>{const[a,b]=v.split(':'),on=view==a&&(!b||(a=='siakad'?S.sub||'krs':tabOf(a,a=='lms'?'ALL':a=='office'?(pakaiEOffice(u)?'in':'svc'):'jja'))==b);return `<button class="${on?'on':''}" data-a="go" data-x="${v}">${ic(i)}<span>${l}</span></button>`};
  let h=it('home','Dashboard','home');
- if(m=='siakad')h+=it('siakad:krs','UKT & KRS','doc')+it('siakad:ta',L('Tugas Akhir','Final Project'),'book')+it('siakad:grad',L('Yudisium & Wisuda','Graduation'),'check');
- else if(m=='office')h+=(['dosen','tpa'].includes(u.role)?it('office:in','E-Office','doc'):'')+it('office:svc',L('Layanan Kampus','Campus Services'),'check');
- else if(m=='career')h+=it('career:jja',L('JJA & Jabatan','Rank & Positions'),'user')+it('career:pub',L('Publikasi','Publications'),'book');
- else h+=it('lms:ALL',L('Mata Kuliah','Courses'),'book')+it('lms:nilai',L('Penilaian','Assessment'),'check')+it('sched',L('Jadwal','Schedule'),'cal');
+ if(m=='siakad')h+=it('siakad:krs','UKT & KRS','doc')+it('siakad:ta',L('Tugas Akhir','Final Project'),'book')+it('siakad:grad',L('Yudisium & Wisuda','Graduation'),'check')+(akses(u)?it('siakad:eku','Ekuivalensi','doc'):'');
+ else if(m=='office')h+=(pakaiEOffice(u)?it('office:in','E-Office','doc'):'')+it('office:svc',L('Layanan Kampus','Campus Services'),'check');
+ else if(m=='career'||m=='agenda')h+=it('career:jja',L('JJA & Jabatan','Rank & Positions'),'user')+it('agenda','Agenda','check')+it('career:pub',L('Publikasi','Publications'),'book');
+ else h+=it('lms:ALL',L('Mata Kuliah','Courses'),'book')+(u.role=='mhs'?it('lms:grup','Kelompok Belajar','chat'):'')+it('lms:nilai',L('Penilaian','Assessment'),'check')+it('sched',L('Jadwal','Schedule'),'cal');
  h+=it('suara','Forum','chat')+it('news',L('Pengumuman','Announcement'),'bell');
+ if(m=='home'&&akses(u))h+=it('akad',L('Kurikulum','Curriculum'),'book');
+ if(m=='home'&&['dosen','tpa'].includes(u.role))h+=it('agenda','Agenda','check');
+ if(m=='home')h+=it('mhsw',L('Kemahasiswaan','Student affairs'),'user');
+ if(m=='home')h+=it('dawai','DAWAI','user')+it('ppm','PPM','book');
  if(m=='home')h+=it('struct',L('Struktur','Structure'),'doc')+(['super','fak'].includes(u.role)?it('acc',L('Akun','Accounts'),'user'):'')+(u.role=='super'?it('audit','Audit','check'):'');
- return `<aside><div class="role"><small>${L('Peran / Konteks Aktif','Active role / context')}</small><b>${R(u.role)} | ${E(jabNow()?.[0]||un(u.unit))}</b><small>${E(S.pt.nama)}</small><button data-a="modal">${L('GANTI','CHANGE')}</button></div><div class="menu">${h}</div></aside>`}
-function modal(u){return `<div class="ov"><div class="c" role="dialog" aria-modal="true"><h2>${L('Ganti peran / konteks','Switch role / context')}</h2>${u.jab.length>1?`<label>${L('Konteks Jabatan Aktif','Active position')}<br><select id="cx">${opts(u.jab.map((j,i)=>[i,j[0]+' — '+un(j[1])]),S.ctx)}</select></label>`:''}${S.quick!==false?`<h2 style="margin-top:12px">Quick Switch Role Demo</h2>${S.users.filter(x=>x.status=='ok').map(x=>`<div class="r">${btn('quick',E(x.name),x.id,x.id==u.id?'p':'')} <small>${E(x.jab[0]?.[0]||R(x.role))}</small></div>`).join('')}`:''}<p>${btn('modal',L('Tutup','Close'))}</p></div></div>`}
-const CARD=[['#B91C1C','#fff','LOGIN SSO','Dosen, TPA & Pimpinan','Lecturers, Staff & Leadership',['dosen','tpa']],['#111827','#fff','LOGIN MAHASISWA','Mahasiswa aktif','Active students',['mhs']],['#374151','#fff','LOGIN ADMIN','Admin & Superadmin','Admin & Superadmin',['super','fak']],['#DC2626','#fff','AKSES CEPAT','Demo Mode','Demo Mode']];
+ return `<aside><div class="role"><small>${L('Peran / Konteks Aktif','Active role / context')}</small><b>${E(u.name)}<br>${R(u.role)} | ${E(jabNow()?.[0]||un(u.unit))}</b><small>${E(S.pt.nama)}</small><button data-a="modal">${L('Ganti Role','Switch Role')}</button></div><div class="menu">${h}</div></aside>`}
+const peran=x=>{if(x.role=='super')return 'Superadmin';if(x.role=='ortu')return E(R('ortu')+' dari '+(user(x.child)?.name||'-'));
+ const j=x.jab.map(a=>a[0]+', '+un(a[1])).join('; ');return E(R(x.role)+': '+(j||un(x.unit)))};
+const gantiPeran=u=>S.quick===false?'':btn('gp',L('Ganti Peran','Switch account'));
+const popupPeran=u=>`<div class="ov"><div class="c pp" role="dialog" aria-modal="true"><h2>${L('Ganti Peran (demo)','Switch account (demo)')}</h2>${S.users.filter(x=>x.status=='ok').map(x=>btn('quick',E(x.name)+'<br><small>'+peran(x)+'</small>',x.id,x.id==u.id?'hl':'')).join('')}<p>${btn('gp',L('Tutup','Close'))}</p></div></div>`;
+let modal;
+const CARD=[['#B91C1C','#fff','LOGIN SSO','Dosen, TPA & Pimpinan','Lecturers, Staff & Leadership',['dosen','tpa']],['#111827','#fff','LOGIN MAHASISWA','Mahasiswa aktif','Active students',['mhs']],['#374151','#fff','LOGIN ADMIN','Admin & Superadmin','Admin & Superadmin',['super','fak']],['#991B1B','#fff','AKSES CEPAT','Demo Mode','Demo Mode']];
 function login(){const c=UI.card;let p='';
- if(c==3)p=`<div class="c"><h2>Demo Mode</h2>${S.quick===false?L('Dinonaktifkan oleh Superadmin.','Disabled by the Superadmin.'):S.users.filter(u=>u.status=='ok').map(u=>`<div class="r">${btn('quick',E(u.name),u.id)} <small>${E(u.jab[0]?.[0]||R(u.role))}</small></div>`).join('')}</div>`;
+ if(c==3)p=`<div class="c"><h2>Demo Mode</h2>${S.quick===false?L('Dinonaktifkan oleh Superadmin.','Disabled by the Superadmin.'):S.users.filter(u=>u.status=='ok').map(u=>`<div class="r">${btn('quick',E(u.name),u.id)} <small>${peran(u)}</small></div>`).join('')}</div>`;
  else if(c!=null)p=`<div class="c"><h2>${CARD[c][2]}</h2><div class="f">${inp('lg','NIDN / NIP / NIM')}<input id="lp" type="password" aria-label="password" placeholder="${L('Kata sandi','Password')}">${btn('login',L('Masuk','Sign in'),'','p')}</div></div>${c!=2?`<div class="c"><details data-k="reg"><summary>${L('Daftar akun baru','Create an account')}</summary>${form({},1)}</details></div>`:''}`;
  return `<div class="sso"><div class="ban"><h1>SINGLE SIGN ON — ${L('LAYANAN INFORMASI TERPADU','INTEGRATED INFORMATION SERVICES')} ${E(S.pt.nama.toUpperCase())}</h1><svg viewBox="0 0 400 60" preserveAspectRatio="none" aria-hidden="true"><path fill="#fff" d="M0 60V40h40V25h30v35h20V30h50v30h30V20l30-18 30 18v40h30V35h40v25h20V15h35v45h20V38h25v22z"/></svg></div><div class="four">${CARD.map((k,i)=>`<button class="${c==i?'on':''}" style="background:${k[0]};color:${k[1]}" data-a="pick" data-x="${i}">${k[2]}<small>${L(k[3],k[4])}</small></button>`).join('')}</div><div class="panel">${p}</div>${pub5()}</div>`}
-function dash(){const u=me(),h=new Date().getHours(),g=h<11?L('Selamat Pagi','Good Morning'):h<15?L('Selamat Siang','Good Afternoon'):h<18?L('Selamat Sore','Good Afternoon'):L('Selamat Malam','Good Evening');
- const k=u.role=='mhs'?`<p>${chip(rec(u.id).st)} ${S.ta[u.id]?sc(S.ta[u.id].st):''}</p>${btn('go',L('Buka SIAKAD','Open SIAKAD'),'siakad')}`:u.role=='dosen'?`<p>${JJ[u.jja]}, KUM ${u.kum.reduce((a,b)=>a+b)}, KPI ${u.kpi}<br><span class="b ${u.bkd?'ok':'no'}">${u.bkd?L('BKD terpenuhi','Workload met'):L('BKD kurang','Workload short')}</span></p>${btn('go',L('Buka Karier','Open career'),'career')}`:u.role=='tpa'?`<p>KPI ${u.kpi}, ${L('energi','energy')} ${u.en}/100</p>${btn('go',L('Buka Karier','Open career'),'career')}`:`<p>${S.tx.filter(t=>t.status=='pending').length} ${L('pendaftaran menunggu','registrations pending')}</p>${btn('go',L('Kelola akun','Manage accounts'),'acc')}`;
- const box=['dosen','tpa'].includes(u.role)?S.letters.filter(l=>holds(l)&&['sent','disp'].includes(l.st)).map(l=>l.subj):S.svc.filter(s=>s.by==u.id).map(s=>two(SV[s.k])+': '+two(LS[s.st]));
- return `<div class="hero"><div class="role"><small>${L('Peran / Konteks Aktif','Active role / context')}</small><b>${R(u.role)} | ${E(jabNow()?.[0]||un(u.unit))}</b><small>${E(S.pt.nama)}</small><button data-a="modal">CHANGE / GANTI</button></div><div>${g},<h1 style="color:#fff">${E(u.name)}</h1>${E(u.title)}</div></div>
- <div class="g"><div>${flowBox()}${inbox().length?actions():''}<div class="c"><h2>${u.role=='mhs'?L('Kompas Studi','Study compass'):L('Kompas Karier','Career compass')}</h2>${k}</div></div><div><div class="c"><h2>Inbox / ${['dosen','tpa'].includes(u.role)?'E-Office':L('Layanan','Services')}</h2>${box.slice(0,4).map(x=>`<div class="r">${E(x)}</div>`).join('')||`<small>${L('Kosong.','Empty.')}</small>`}<p>${btn('go',L('Buka','Open'),'office')}</p></div><div class="c"><h2>${L('Kinerja Kampus','Campus performance')}</h2>${scores()}<p>${btn('go',L('Lihat jadwal','View schedule'),'sched')}</p></div></div></div>${news()}${profile()}`}
-const extra=u=>[['struct',L('Struktur','Structure'),'doc'],...(['super','fak'].includes(u.role)?[['acc',L('Akun','Accounts'),'user']]:[]),...(u.role=='super'?[['audit','Audit','check']]:[])];
+const extra=u=>[['dawai','DAWAI','user'],...(u.role=='dosen'||['Ketua Kelompok Riset','Wakil Rektor 3'].includes(J()[0])?[['ppm','PPM','book']]:[]),['mhsw',L('Kemahasiswaan','Student affairs'),'user'],...(akses(u)?[['akad',L('Kurikulum','Curriculum'),'book']]:[]),['struct',L('Struktur','Structure'),'doc'],...(['super','fak'].includes(u.role)?[['acc',L('Akun','Accounts'),'user']]:[]),...(u.role=='super'?[['audit','Audit','check']]:[])];
 const PAGE={me:['My Profile','Profil Saya'],pw:['Change Password','Ganti Password'],privacy:['Privacy Policy','Kebijakan Privasi'],help:['Help','Bantuan']};
 function page(v){return title(L(PAGE[v][1],PAGE[v][0]))+(v=='me'?profile():`<div class="c">${v=='pw'?`<div class="f">${['o0','n1','n2'].map((i,x)=>`<input id="${i}" type="password" placeholder="${[L('Sandi lama','Current password'),L('Sandi baru (min. 6)','New password (min. 6)'),L('Ulangi sandi baru','Repeat new password')][x]}">`).join('')}${btn('chpw',L('Simpan','Save'),'','p')}</div>`:v=='privacy'?L('Ini prototipe. Data disimpan di browser perangkat ini dan bisa dibaca siapa pun yang memakai perangkat tersebut. Jangan memasukkan data pribadi asli.','This is a prototype. Data is stored in this browser and can be read by anyone using this device. Do not enter real personal data.'):L('Gunakan ikon 9 titik untuk berpindah modul, lonceng untuk melihat antrean, dan tombol CHANGE untuk mengganti konteks jabatan.','Use the 9-dot icon to switch modules, the bell for your queue, and CHANGE to switch position context.')}</div>`)}
 function render(){init();init3();init4();init5();fix5();S.users.forEach(up5);const u=me();document.documentElement.lang=S.lang;if(u&&S.ctx>=u.jab.length)S.ctx=0;
- const n=u?queue().length:0,m=u?modOf(view):'home',name=!u?'':PAGE[view]?PAGE[view][0]:view=='home'?'My Dashboard':L(MOD[m][1],MOD[m][0]);
- $('app').innerHTML=`<header>${u?`<button data-a="launch" aria-label="App launcher">${'<i></i>'.repeat(9)}</button>`:''}<b>SATUKAMPUS${u?'':' | '+E(S.pt.nama)}</b>${u?`<span class="mod">${name}</span>`:''}<span class="sp"></span><button data-a="lang">${S.lang=='id'?'ID | en':'id | EN'}</button>${u?`<button class="bell" data-a="bell" aria-label="${L('Notifikasi','Notifications')}">${ic('bell')}${n?`<em>${n}</em>`:''}</button><button class="av" data-a="avatar" aria-label="${L('Menu profil','Profile menu')}">${E(u.name[0])}</button>`:''}</header>${UI.av&&u?`<div class="c drop">${[['me','View Profile'],['pw',L('Ganti Password','Change Password')],['privacy',L('Kebijakan Privasi','Privacy Policy')],['help',L('Bantuan','Help')]].map(([k,l])=>btn('go',l,k)).join('')}${btn('out','Logout')}</div>`:''}${UI.bell&&u?bellBox():''}${UI.launch&&u?launcher(u):''}
- <div class="shell">${u&&view!='home'&&!PAGE[view]?side(u):''}<main><div role="status">${msg?`<div class="c">${E(msg)}</div>`:''}</div>${!u?body(u):PAGE[view]?page(view):content(u)}</main></div><footer><span>© 2026 ${E(S.pt.nama)}</span><span>SATUKAMPUS</span></footer>${UI.modal&&u?modal(u):''}`;msg='';focusItem()}
+ const n=u?queue().length:0,m=u?modOf(view):'home',name=!u?'':PAGE[view]?PAGE[view][0]:view=='home'?'My Dashboard':m=='office'&&!pakaiEOffice(u)?L('Layanan Kampus','Campus Services'):L(MOD[m][1],MOD[m][0]);
+ $('app').innerHTML=`<header>${u?`<button data-a="launch" aria-label="App launcher">${'<i></i>'.repeat(9)}</button>`:''}<b>SATUKAMPUS${u?'':' | '+E(S.pt.nama)}</b>${u?`<span class="mod">${name}</span>`:''}<span class="sp"></span><button data-a="lang">${S.lang=='id'?'ID | en':'id | EN'}</button>${u?`<button class="bell" data-a="bell" aria-label="${L('Notifikasi','Notifications')}">${ic('bell')}${n?`<em>${n}</em>`:''}</button><button class="av" data-a="avatar" aria-label="${L('Menu profil','Profile menu')}">${E(u.name[0])}</button>`:''}</header>${UI.av&&u?`<div class="c drop">${[['me','View Profile'],['pw',L('Ganti Password','Change Password')],['privacy',L('Kebijakan Privasi','Privacy Policy')],['help',L('Bantuan','Help')]].map(([k,l])=>btn('go',l,k)).join('')}${btn('out','Logout')}${gantiPeran(u)}</div>`:''}${UI.bell&&u?bellBox():''}${UI.launch&&u?launcher(u):''}
+ <div class="shell">${u&&view!='home'&&!PAGE[view]?side(u):''}<main><div role="status">${msg?`<div class="c">${E(msg)}</div>`:''}</div>${!u?body(u):PAGE[view]?page(view):content(u)}</main></div><footer><span>© 2026 ${E(S.pt.nama)}</span><span>SATUKAMPUS</span></footer>${UI.modal&&u?modal(u):''}${UI.gp&&u?popupPeran(u):''}`;msg='';focusItem()}
 Object.assign(A,{
  go:x=>{const[v,t]=x.split(':');view=v;edit=null;UI.launch=UI.modal=UI.av=UI.bell=false;UI.open=null;S.tab=S.tab||{};if(v=='siakad'){if(t)S.sub=t}else if(t)S.tab[v]=t;else delete S.tab[v]},
  pick:x=>UI.card=+x,avatar:()=>{UI.av=!UI.av;UI.launch=UI.bell=false},launch:()=>{UI.launch=!UI.launch;UI.av=UI.bell=false},
@@ -518,26 +531,25 @@ function queue(){const u=me(),q=[],add=(v,t,sel,b,ts,open)=>q.push({v,t,sel,b,ts
   if(t?.st=='tadone'&&!S.yud[u.id])add('siakad:grad',L('Daftar Yudisium','Register for Yudisium'),'[data-a=yReg]',sc('tadone'),last(t));
   if(S.yud[u.id]?.st=='lulus'&&!S.wis[u.id])add('siakad:grad',L('Daftar Wisuda','Register for graduation'),'[data-a=wReg]',sc('lulus'),last(S.yud[u.id]))}
  myCourses(u).filter(c=>u.role=='dosen').forEach(c=>enrolled(c).forEach(m=>{const x=sub(c.id,m.id),w=Object.values(x.a).filter(a=>a.score==null);if(!x.final&&w.length)add('lms',c.name+': '+L('nilai ','grade ')+m.name,at('grade',c.id+'_'+m.id),p(L('Belum dinilai','Ungraded')),w[0].ts,c.id)}));
- if(['dosen','tpa'].includes(u.role))S.letters.forEach((l,i)=>{if(holds(l)&&['sent','disp'].includes(l.st))add('office:in',l.no+' '+l.subj,at(/^TPA/.test(myPos().jab)?'arc':'lok',i),sc(l.st),last(l))});
+ if(pakaiEOffice(u))S.letters.forEach((l,i)=>{if(holds(l)&&['sent','disp'].includes(l.st))add('office:in',l.no+' '+l.subj,at(/^TPA/.test(myPos().jab)?'arc':'lok',i),sc(l.st),last(l))});
  S.svc.forEach((s,i)=>{if(actS(s))add('office:svc',two(SV[s.k])+': '+s.item,at(s.st=='new'?'sok':'sdone',i),sc(s.st),last(s))});
- Object.keys(S.ta).filter(mayTA).forEach(i=>{const t=S.ta[i];add('siakad:ta',user(i).name+': '+t.title,at({sched:'taSched',exam:'taExam'}[t.st]||'taOk',i),sc(t.st),last(t))});
+ Object.keys(S.ta).filter(mayTA).forEach(i=>{const t=S.ta[i];add('siakad:ta',user(i).name+': '+t.title,at({sched:'taSched',sempro:'spOk',exam:'taExam'}[t.st]||'taOk',i),sc(t.st),last(t))});
  Object.keys(S.yud).filter(mayY).forEach(i=>add('siakad:grad','Yudisium: '+user(i).name,at('yOk',i),sc(S.yud[i].st),last(S.yud[i])));
  Object.keys(S.wis).filter(mayW).forEach(i=>add('siakad:grad',L('Wisuda: ','Graduation: ')+user(i).name,at('wOk',i),sc(S.wis[i].st),last(S.wis[i])));
  S.pub.forEach((x,i)=>{if(mayP(x))add('career:pub',x.title,at('pubOk',i),sc(x.st),last(x))});
  up5(u);S.jja.forEach((a,i)=>{if(mayJ(a))add('career',user(a.u).name+' → '+JJ[a.to],at('jOk',i),sc(a.st),last(a));if(J()[0]=='Dewan Guru Besar'&&['jsuok','orasi'].includes(a.st)&&a.u!=u.id&&user(a.u))add('career',L('SK Guru Besar: ','Professor decree: ')+user(a.u).name,at('gbSet',i),sc(a.st),last(a))});
  if(['dosen','tpa'].includes(u.role)&&!retired(u))eligible(u).forEach(v=>add('career',L('Tawaran jabatan: ','Position offer: ')+v[0]+', '+un(v[1]),at('take',v.join('@')),p(L('Tawaran','Offer'))));
  return q}
-const items=q=>q.map((x,i)=>`<button class="ni" data-a="nt" data-x="${i}"><span>${E(x.t)}</span><span>${x.b} <small>${x.ts?dt(x.ts):''}</small></span></button>`).join('')||`<p><small>${L('Tidak ada antrean pada konteks ini.','Nothing queued in this context.')}</small></p>`;
-const flowBox=()=>{const q=queue();return `<div class="c"><h2>${L('Perlu tindakan Anda','Needs your action')} (${q.length})</h2>${items(q)}</div>`};
-const bellBox=()=>`<div class="c drop bp"><b>${L('Notifikasi','Notifications')}</b><br><small>${L('Konteks','Context')}: ${E(jabNow()?.[0]||R(me().role))}</small>${items(queue())}</div>`;
+const items=(q,semua=queue())=>q.map(x=>`<button class="ni" data-a="nt" data-x="${semua.findIndex(y=>y.sel==x.sel)}"><span>${E(x.t)}</span><span>${x.b} <small>${x.ts?dt(x.ts):''}</small></span></button>`).join('')||`<p><small>${L('Tidak ada antrean pada konteks ini.','Nothing queued in this context.')}</small></p>`;
+const flowBox=()=>{const q=queue().filter(x=>me().role!='mhs'||x.v!='lms');return `<div class="c"><h2>${L('Perlu tindakan Anda','Needs your action')} (${q.length})</h2>${items(q)}</div>`};
 function focusItem(){const s=UI.focus;UI.focus=null;if(s)setTimeout(()=>{const el=document.querySelector(s);if(!el)return;for(let p=el.parentElement;p;p=p.parentElement)if(p.tagName=='DETAILS')p.open=true;const box=el.closest('.r,tr,.c');box.classList.add('hl');box.scrollIntoView({block:'center'});(box.querySelector('input:not([type=file]),select')||el).focus()},0)}
-function launcher(u){const M=[['siakad','SIAKAD','doc','#111827'],['lms','LMS / CeLOE','book','#B91C1C'],...(['dosen','tpa'].includes(u.role)?[['office:in','E-Office','chat','#374151']]:[]),['office:svc',L('Layanan','Services'),'check','#991B1B'],...(['dosen','tpa'].includes(u.role)?[['career',L('Karier & JJA','Career & Rank'),'user','#DC2626']]:[]),['suara','Suara Civitas','chat','#1F2937'],...extra(u).map(x=>[...x,'#4B5563'])];
- return `<div class="ov" data-bg="1"><div class="c lp" role="dialog" aria-modal="true" aria-label="App launcher"><h2>${L('Aplikasi','Applications')}</h2><div class="lg">${M.map(([k,l,i,c])=>`<button data-a="go" data-x="${k}"><span style="background:${c};color:#fff">${ic(i)}</span>${l}</button>`).join('')}</div><p>${btn('launch',L('Tutup','Close'))}</p></div></div>`}
+function launcher(u){const M=[['siakad','SIAKAD','doc','#111827'],['lms','LMS / CeLOE','book','#B91C1C'],...(pakaiEOffice(u)?[['office:in','E-Office','chat','#374151']]:[]),['office:svc',L('Layanan','Services'),'check','#991B1B'],...(['dosen','tpa'].includes(u.role)?[['career',L('Karier & JJA','Career & Rank'),'user','#991B1B']]:[]),['suara','Suara Civitas','chat','#1F2937'],...(['dosen','tpa'].includes(u.role)?[['agenda','Agenda & Tindak Lanjut','check']]:[]),...extra(u).map(x=>[...x,'#4B5563'])];
+ return `<div class="ov" data-bg="1"><div class="c lp" role="dialog" aria-modal="true" aria-label="App launcher"><h2>${L('Aplikasi','Applications')}</h2><div class="lg">${M.map(([k,l,i,c])=>`<button data-a="go" data-x="${k}"><span style="background:${WARNA[k]||c};color:#fff">${ic(i)}</span>${l}</button>`).join('')}</div><p>${btn('launch',L('Tutup','Close'))}</p></div></div>`}
 /* satu model dokumen untuk pratinjau dan PDF */
 function docOf(l){const who=p=>user(p.u)?.name||'-',ok=[...l.hist].reverse().find(h=>h.st=='ok'),d=new Date(l.hist[0]?.ts||Date.now());return{draft:!l.hist.some(h=>h.st!='draft'),pt:S.pt.nama.toUpperCase(),addr:S.pt.alamat+' | '+S.pt.kontak,title:two(NK[l.k]).toUpperCase(),meta:[[L('Nomor','Number'),l.no],[L('Tanggal','Date'),d.toLocaleDateString(S.lang=='id'?'id-ID':'en-GB',{dateStyle:'long'})],[L('Perihal','Subject'),l.subj||'-'],[L('Kepada','To'),who(l.to)+' ('+l.to.jab+')']],body:l.body||'-',att:l.att,sign:[l.from.jab+(un(l.from.unit)!='-'?', '+un(l.from.unit):''),who(l.from),user(l.from.u)?.idn||''],ok:ok?L('Disetujui oleh ','Approved by ')+(user(ok.by)?.name||'-')+' ('+ok.ctx+'), '+dt(ok.ts):''}}
-const a4=m=>`<div class="a4">${m.draft?'<em>DRAF</em>':''}<div class="kop"><b>${E(m.pt)}</b><br>${E(m.addr)}</div><h3>${E(m.title)}</h3>${m.meta.map(([k,v])=>`<div>${k}: ${E(v)}</div>`).join('')}<p style="white-space:pre-wrap">${E(m.body)}</p>${m.att?`<div>${L('Lampiran','Attachment')}: ${E(m.att)}</div>`:''}<div class="ttd">${E(m.sign[0])}<br><br><br><br><b><u>${E(m.sign[1])}</u></b><br>${E(m.sign[2])}</div><small>${E(m.ok)}</small></div>`;
+const a4=m=>`<div class="a4">${m.draft?'<em>DRAF</em>':''}<div class="kop"><b>${E(m.pt)}</b><br>${E(m.addr)}</div><h3>${E(m.title)}</h3>${m.meta.map(([k,v])=>`<div>${k}: ${E(v)}</div>`).join('')}<p style="white-space:pre-wrap">${E(m.body)}</p>${m.att?`<div>${L('Lampiran','Attachment')}: ${E(m.att)}</div>`:''}<div class="ttd">${E(m.sign[0])}<br>${qr(m)?`<img src="${qr(m)}" alt="QR validasi" style="width:96px;height:96px;margin:6px 0">`:'<br>QR tidak tersedia<br>'}<br><b><u>${E(m.sign[1])}</u></b><br>${E(m.sign[2])}</div><small>${E(m.ok)}</small></div>`;
 function makePdf(m){const d=new window.jspdf.jsPDF({unit:'mm',format:'a4'});let y=18;const c=s=>String(s).replace(/[–—]/g,'-').replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/→/g,'>'),put=(s,o={})=>{d.setFont('times',o.b?'bold':'normal');d.setFontSize(o.s||12);for(const t of d.splitTextToSize(c(s),o.w||166)){if(y>280){d.addPage();y=20}d.text(t,o.x||22,y,o.c?{align:'center'}:{});y+=(o.s||12)*.5}};
- put(m.pt,{b:1,s:16,x:105,c:1});put(m.addr,{s:10,x:105,c:1});d.setLineWidth(.8);d.line(22,y,188,y);y+=10;put(m.title+(m.draft?' (DRAF)':''),{b:1,x:105,c:1});y+=4;m.meta.forEach(([k,v])=>put(k+': '+v));y+=4;put(m.body);if(m.att)put('Lampiran: '+m.att);y+=10;if(y>240){d.addPage();y=20}put(m.sign[0],{x:120,w:70});y+=22;put(m.sign[1],{x:120,w:70,b:1});put(m.sign[2],{x:120,w:70});y+=8;if(m.ok)put(m.ok,{s:9});return d}
+ put(m.pt,{b:1,s:16,x:105,c:1});put(m.addr,{s:10,x:105,c:1});d.setLineWidth(.8);d.line(22,y,188,y);y+=10;put(m.title+(m.draft?' (DRAF)':''),{b:1,x:105,c:1});y+=4;m.meta.forEach(([k,v])=>put(k+': '+v));y+=4;put(m.body);if(m.att)put('Lampiran: '+m.att);y+=10;if(y>225){d.addPage();y=20}put(m.sign[0],{x:120,w:70});const q=qr(m);if(q){d.addImage(q,'PNG',120,y,26,26);y+=32}else y+=22;put(m.sign[1],{x:120,w:70,b:1});put(m.sign[2],{x:120,w:70});y+=8;if(m.ok)put(m.ok,{s:9});return d}
 async function savePdf(m,note){try{const d=makePdf(m),name=m.meta[0][1].replace(/\W+/g,'-')+'.pdf',dl=window.claude?.use?await window.claude.use('downloads'):null;if(dl)await dl.save({filename:name,data:d.output('blob')});else d.save(name);log('PDF: '+m.meta[0][1]);save()}catch(e){note.textContent=L('PDF tidak jadi diunduh. Coba lagi.','The PDF was not downloaded. Try again.')}}
 function preview(b){let l=S.letters[b.dataset.x];if(b.dataset.a=='pvNew'){const k=V('lk'),p=pick(k,V('lt')),m=myPos();if(!p)return;l={no:no(k,m.unit),k,subj:V('ls'),body:V('lb'),att:'',from:m,to:p,st:'draft',hist:[]}}if(!l)return;
  const m=docOf(l),o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="c pvw" role="dialog" aria-modal="true">${a4(m)}<small id="pdfmsg" style="color:#b91c1c"></small><div class="f"><button data-m="0">${L('Tutup','Close')}</button><button class="p" data-m="1">Download PDF</button></div></div>`;
@@ -572,5 +584,969 @@ Object.assign(A,{
   for(let k=u.jab.length-1;k>=0;k--)if(u.jab[k][0]=='Kepala Departemen Ilmu'&&!u.jab.some(y=>y[0].startsWith('Kaprodi')&&y[1].startsWith(u.jab[k][1]+'-')))release(u,k,'tidak lagi Kaprodi')}
 });
 CONF.assignJab=['Tetapkan jabatan','Appoint to position',''];CONF.relJab=['Lepas jabatan','Release position',''];
+/* === FASE 1 UPDATE: PERSONA ORANG TUA, WIDGET DASHBOARD & FILTER NOTIFIKASI === */
+
+// 1. Tambah peran Orang Tua ke ROLES & Kartu Login
+ROLES.ortu = ['Orang Tua / Wali', 'Parent / Guardian'];
+CARD[1] = ['#111827', '#fff', 'LOGIN MHS / WALI', 'Mahasiswa & Orang Tua', 'Students & Parents', ['mhs', 'ortu']];
+
+// 2. Migrasi aman (non-destruktif) untuk state localStorage lama
+function init6() {
+  if (!S.notifTab) S.notifTab = 'ALL';
+  if (!S.hadir) S.hadir = Object.fromEntries(['mhs', 'budi', 'tfak'].map(i => [i, { h: 14, i: 1, a: 1 }]));
+  if (!user('ortu1')) {
+    S.users.push({
+      id: 'ortu1',
+      name: 'Hendro Wijaya',
+      role: 'ortu',
+      unit: 'feb-d0-s1',
+      idn: 'WALI-2601',
+      jab: [],
+      title: 'Orang Tua dari Nadia Putri',
+      addr: 'Jakarta',
+      phone: '0812-0000-2601',
+      skill: '',
+      status: 'ok',
+      kum: [0, 0, 0, 0],
+      xp: 0,
+      child: 'mhs' // terhubung ke Nadia Putri (NIM-2601)
+    });
+  }
+}
+
+// 3. Helper kategori notifikasi terpadu
+const nCat = v => v.startsWith('siakad') || v == 'lms' ? 'AKAD'
+  : v.startsWith('office') ? 'OFF'
+  : v.startsWith('career') ? 'KAR' : 'SYS';
+
+// 4. Perbarui aksi filter notifikasi
+Object.assign(A, {
+  nf: k => { S.notifTab = k; }
+});
+
+// 5. Override bellBox() dengan filter kategori ala Semesta Aplikasi Binusmaya
+const bellBox = function () {
+  const all = queue();
+  // Tab E-Office disembunyikan untuk Mahasiswa dan Orang Tua
+  const bisaEO = pakaiEOffice(me());
+  const tab = !bisaEO && S.notifTab == 'OFF' ? 'ALL' : S.notifTab || 'ALL';
+  const filtered = tab == 'ALL' ? all : all.filter(x => nCat(x.v) == tab);
+  const cats = [
+    ['ALL', L('Semua', 'All') + ' (' + all.length + ')'],
+    ['AKAD', L('Akademik', 'Academic')],
+    ['OFF', 'E-Office'],
+    ['KAR', L('Karier', 'Career')],
+    ['SYS', L('Sistem', 'System')]
+  ];
+  return `<div class="c drop bp">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <b>${L('Pusat Notifikasi', 'Notification Center')}</b>
+      <small>${E(jabNow()?.[0] || R(me().role))}</small>
+    </div>
+    <div class="f" style="margin:4px 0 8px">
+      ${cats.filter(([k]) => k != 'OFF' || bisaEO).map(([k, l]) => btn('nf', l, k, tab == k ? 'p' : '')).join('')}
+    </div>
+    ${items(filtered)}
+  </div>`;
+};
+
+// 6. Dashboard berurutan, pengumuman bergambar, profil, dan terminologi
+const GBR = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 200"><rect width="600" height="200" fill="#111827"/><path fill="#F3F4F6" d="M180 90l120-55 120 55zM200 100h30v60h-30zM285 100h30v60h-30zM370 100h30v60h-30zM170 165h260v12H170z"/></svg>');
+const kartu = (j, isi) => `<div class="c"><h2>${j}</h2>${isi}</div>`;
+const kosong = t => `<small>${t}</small>`;
+
+// Pengumuman: daftar + form unggah gambar
+news = function () {
+  const u = me(), boleh = ['super', 'fak'].includes(u.role);
+  const list = S.ann.filter(a => a.scope == 'root' || u.role == 'super' || u.unit.startsWith(a.scope));
+  return kartu(L('Pengumuman', 'Announcements'), list.map(a => `<div class="r">
+    <img src="${E(a.img?.startsWith('data:image/') ? a.img : GBR)}" alt="" style="width:100%;max-height:180px;object-fit:cover;border-radius:8px">
+    ${E(a[S.lang])}<br><small>${E(un(a.scope))}, ${nm(a.by)}, ${dt(a.ts)}</small></div>`).join('')
+    + (boleh ? `<div class="f">${inp('ai', 'Teks (ID)')}${inp('ae', 'Text (EN)')}<label>${L('Gambar (opsional)', 'Image (optional)')}<br><input type="file" accept="image/*" data-img></label>${UI.img ? kosong(L('Gambar siap diterbitkan.', 'Image ready.')) : ''}${btn('ann', L('Terbitkan', 'Publish'), '', 'p')}</div>` : ''));
+};
+// Gambar diperkecil dulu agar muat di localStorage
+document.addEventListener('change', e => {
+  const f = e.target.dataset?.img != null && e.target.files[0];
+  if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    const k = Math.min(1, 800 / img.width), c = document.createElement('canvas');
+    c.width = img.width * k; c.height = img.height * k;
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    UI.img = c.toDataURL('image/jpeg', .7);
+    URL.revokeObjectURL(img.src);
+  };
+  img.src = URL.createObjectURL(f);
+});
+const terbit = A.ann;
+A.ann = () => {
+  const n = S.ann.length; terbit();
+  if (S.ann.length == n || !UI.img) return;
+  S.ann[0].img = UI.img; UI.img = null;
+  try { localStorage.setItem(KEY, JSON.stringify(S)); }
+  catch (e) { delete S.ann[0].img; msg = L('Penyimpanan penuh, terbit tanpa gambar.', 'Storage full, published without image.'); }
+};
+
+// Timeline, kehadiran, to-do
+function timeline(u) {
+  const t = myCourses(u).flatMap(c => tasks(c).map(n => [c.ses[n].due, c, n])).filter(([d, c, n]) => !sub(c.id, u.id).a[n] && new Date(d + 'T23:59:59') >= new Date()).sort((a, b) => a[0].localeCompare(b[0]));
+  return kartu(L('Timeline Tugas', 'Task Timeline'), t.slice(0, 4).map(([d, c, n]) => `<div class="r"><b>${E(d)}</b> ${E(c.name)}: ${E(c.ses[n].t)}
+    <span class="b ${sub(c.id, u.id).a[n] ? 'ok' : new Date(d + 'T23:59:59') < new Date() ? 'no' : 'pending'}">${sub(c.id, u.id).a[n] ? L('Terkumpul', 'Submitted') : new Date(d + 'T23:59:59') < new Date() ? L('Terlewat', 'Missed') : L('Belum', 'Open')}</span> ${btn('tl', L('Buka', 'Open'), c.id)}</div>`).join('')
+    || kosong(L('Belum ada tugas. Muncul setelah KSM terbit.', 'No tasks yet. They appear once the KSM is issued.')));
+}
+function rekap(u) {
+  const h = (S.hadir || {})[u.id], mhs = u.role == 'mhs';
+  const absen = h ? `<div class="r">${L('Hadir', 'Present')} <b>${h.h}</b>, ${L('Izin', 'Excused')} <b>${h.i}</b>, ${L('Alpa', 'Absent')} <b>${h.a}</b> <small>(${L('data contoh', 'sample data')})</small></div>` : kosong(L('Belum ada data presensi.', 'No attendance data.'));
+  const sa=Object.values(S.att||{}).flatMap(a=>Object.values(a.h)).filter(x=>x[u.id]).length;
+  return kartu(mhs ? L('Rekapitulasi Kehadiran', 'Attendance Summary') : L('Rekapitulasi Kehadiran & Kinerja', 'Attendance & Performance'),
+    absen + (sa ? `<div class="r">Smart Attendance: <b>${sa}</b></div>` : '') + (mhs || u.role == 'ortu' ? '' : `<div class="r">KPI <b>${u.kpi}</b>, ${L('energi', 'energy')} <b>${u.en}/100</b></div>`));
+}
+function todo(u) {
+  const l = [...((S.todo || {})[u.id] || [])].sort((a, b) => (a.dl || '9999').localeCompare(b.dl || '9999'));
+  const lewat = x => !x.d && x.dl && new Date(x.dl + 'T23:59:59') < new Date();
+  return kartu('To-do-List', `<div class="f">${inp('td', L('Tugas baru', 'New item'))}<label>${L('Tenggat', 'Deadline')}<br><input type="date" id="tdl"></label>${btn('tdAdd', L('Tambah', 'Add'), '', 'p')}</div>`
+    + l.map(x => `<div class="r">${btn('tdTog', x.d ? '☑' : '☐', x.id)} ${x.d ? '<s>' + E(x.t) + '</s>' : E(x.t)}<br><small>${L('Tenggat', 'Due')}: ${x.dl ? E(x.dl) : '-'}</small> ${lewat(x) ? `<span class="b no">${L('Terlewat', 'Overdue')}</span>` : ''} ${btn('tdDel', L('Hapus', 'Delete'), x.id)}</div>`).join(''));
+}
+Object.assign(A, {
+  gp: () => { UI.gp = !UI.gp; UI.av = UI.bell = UI.launch = false; },
+  tl: x => { A.go('lms'); UI.open = x; },
+  tdAdd: () => { const t = V('td'), dl = V('tdl'); if (!t || !dl) return msg = L('Isi tugas dan tanggal tenggat.', 'Enter an item and a deadline.'); S.todo = S.todo || {}; (S.todo[S.uid] = S.todo[S.uid] || []).push({ id: 't' + Date.now(), t, dl, d: false, ts: now() }); log('To-do: ' + t); },
+  tdTog: x => { const i = S.todo[S.uid].find(y => y.id == x); i.d = !i.d; },
+  tdDel: x => { S.todo[S.uid] = S.todo[S.uid].filter(y => y.id != x); },
+  bio: () => { me().bio = Object.fromEntries(BIO.map(([k]) => [k, V('b_' + k)])); log('Perbarui biodata'); msg = L('Biodata disimpan.', 'Profile saved.'); }
+});
+
+dash = function () {
+  const u = me(), j = new Date().getHours();
+  const g = j < 11 ? L('Selamat Pagi', 'Good Morning') : j < 15 ? L('Selamat Siang', 'Good Afternoon') : j < 18 ? L('Selamat Sore', 'Good Afternoon') : L('Selamat Malam', 'Good Evening');
+  const hero = `<div class="hero"><div class="role"><small>${L('Peran / Konteks Aktif', 'Active role / context')}</small><b>${E(u.name)}<br>${R(u.role)} | ${E(jabNow()?.[0] || un(u.unit))}</b><button data-a="modal">${L('Ganti Role', 'Switch Role')}</button></div><div>${g},<h1 style="color:#fff">${E(u.name)}</h1>${E(u.title)}</div></div>`;
+  const ch = u.role == 'ortu' && user(u.child);
+  const pantau = u.role != 'ortu' ? '' : kartu(L('Pantauan Akademik Anak', 'Student Monitor'), ch ? `<b>${E(ch.name)}</b> (${E(ch.idn)})<p>${chip(rec(ch.id).st)} ${myCourses(ch).length} ${L('kelas', 'classes')}</p>${btn('go', L('Lihat Jadwal', 'Schedule'), 'sched')}` : kosong(L('Belum terhubung ke mahasiswa.', 'No student linked.')));
+  // Urutan wajib: tindakan, timeline, pengumuman, kehadiran, to-do
+  const kolom = [flowBox() + (inbox().length ? actions() : ''), u.role == 'mhs' ? timeline(u) : '', news(), rekap(u), todo(u), agendaCard()];
+  return hero + pantau + `<div class="deret">${kolom.filter(Boolean).map(k => `<div>${k}</div>`).join('')}</div>`;
+};
+
+// Profil rinci (hanya di halaman Profil Saya)
+const BIO = [['lahir', 'Tempat, tanggal lahir', 'Place and date of birth'], ['email', 'Surel', 'Email'], ['darurat', 'Kontak darurat', 'Emergency contact'], ['didik', 'Riwayat pendidikan', 'Education history']];
+const profilDasar = profile;
+profile = function () {
+  const u = me();
+  const dasar = u.role == 'ortu' ? kartu(E(u.name), `${peran(u)}<br>${E(u.idn)}, ${E(u.phone)}, ${E(u.addr)}`) : profilDasar();
+  if (view != 'me') return dasar;
+  let akad = '';
+  if (u.role == 'mhs') {
+    const mk = rec(u.id).mk.map(course), nilai = mk.map(c => [c, sub(c.id, u.id).final?.v]).filter(x => x[1] != null);
+    const bobot = v => v >= 85 ? 4 : v >= 75 ? 3.5 : v >= 70 ? 3 : v >= 60 ? 2.5 : v >= 50 ? 2 : v >= 40 ? 1 : 0;
+    const sks = nilai.reduce((a, [c]) => a + c.sks, 0);
+    akad = `<div class="r">${L('Status registrasi', 'Registration')}: ${chip(rec(u.id).st)}<br>SKS: <b>${mk.reduce((a, c) => a + c.sks, 0)}</b>, IPK: <b>${sks ? (nilai.reduce((a, [c, v]) => a + bobot(v) * c.sks, 0) / sks).toFixed(2) : L('belum ada', 'none yet')}</b> <small>(${L('skala contoh', 'sample scale')})</small></div>`;
+  } else if (u.role != 'ortu') {
+    akad = `<div class="r">${L('Status kepegawaian', 'Employment')}: <b>${retired(u) ? L('Pensiun', 'Retired') : L('Aktif', 'Active')}</b><br>${L('Riwayat jabatan', 'Past positions')}: ${E((u.past || []).filter(p => !p.startsWith('x:')).join('; ') || '-')}</div>`;
+  }
+  return dasar + kartu(L('Biodata & Kontak', 'Biodata & Contact'), akad + BIO.map(([k, i, e]) => `<label>${L(i, e)}<br>${inp('b_' + k, L(i, e), u.bio?.[k])}</label><br>`).join('') + btn('bio', L('Simpan', 'Save'), '', 'p'));
+};
+
+// Orang Tua: menu dibatasi (hanya baca)
+const isiAsli = content, sisiAsli = side, peluncurAsli = launcher;
+content = u => { if (u.role == 'ortu' && !['home', 'news', 'sched'].includes(view)) view = 'home'; return isiAsli(u); };
+side = u => u.role == 'ortu' ? '' : sisiAsli(u);
+launcher = u => u.role != 'ortu' ? peluncurAsli(u) : `<div class="ov" data-bg="1"><div class="c lp"><div class="f">${btn('go', 'Dashboard', 'home')}${btn('go', L('Jadwal', 'Schedule'), 'sched')}${btn('go', L('Pengumuman', 'Announcements'), 'news')}${btn('launch', L('Tutup', 'Close'))}</div></div></div>`;
+
+// Terminologi diterapkan pada tampilan; kode jabatan di localStorage tetap
+const istilah = t => t.replace(/LMS \/ CeLOE/g, 'LMS')
+  .replace(/\bTPA\b/g, L('Tenaga Kependidikan', 'Education Staff'))
+  .replace(/Misi jabatan|Position missions/g, L('Agenda & Tindak Lanjut', 'Agenda & Follow-up'))
+  .replace(/Misi selesai/g, 'Agenda selesai').replace(/\bMisi\b/g, 'Agenda');
+const rapikan = n => {
+  if (n.nodeType == 3) { const t = istilah(n.nodeValue); if (t != n.nodeValue) n.nodeValue = t; }
+  else if (n.nodeName != 'TEXTAREA' && n.nodeName != 'SCRIPT') n.childNodes.forEach(rapikan);
+};
+new MutationObserver(m => m.forEach(x => x.addedNodes.forEach(rapikan))).observe(document.body, { childList: true, subtree: true });
+const dokumenAsli = docOf;
+docOf = l => { const m = dokumenAsli(l); m.sign[0] = istilah(m.sign[0]); m.ok = istilah(m.ok); m.meta = m.meta.map(([k, v]) => [k, istilah(v)]); return m; };
+
+// 7. Pastikan init6() ikut dipanggil setiap render
+const _origRender = render;
+render = function () {
+  if (S) init6();
+  _origRender();
+};
+/* === FASE 2: Seminar Proposal, Kurikulum, Kuis PG, Presensi, Ekuivalensi === */
+LS.sempro=['Menunggu Seminar Proposal','Awaiting proposal seminar','pending'];
+const mt=mayTA;mayTA=i=>{const t=S.ta[i];return t?.st=='sempro'?[t.pb,...t.pg].includes(S.uid)&&!t.sp?.[S.uid]:mt(i)};
+function sempro(i,ok){if(!mayTA(i)||S.ta[i].st!='sempro')return;const t=S.ta[i],n=V('tn'+i),v=V('es'+i);if(!n||ok&&!(num(v)&&+v>=60))return msg=L('Isi catatan; lulus butuh nilai 60-100.','Add a note; passing needs a 60-100 score.');
+ if(!ok){t.sp={};return h4(t,'sempro',user(i).name,'Ulang: '+n)}t.sp[S.uid]=+v;const all=[t.pb,...t.pg].every(x=>t.sp[x]!=null);if(all)t.lulusSP=1;h4(t,all?'exam':'sempro',user(i).name,'Sempro '+v+': '+n)}
+
+const prodiKu=()=>{const u=me(),j=J();if(u.role=='tpa'&&j[0]=='TPA Kurikulum & Akademik')return S.units.filter(x=>x.t=='prodi').map(x=>x.id);return u.role=='dosen'&&/^(Kaprodi|Sekprodi)/.test(j[0])?[j[1]]:[]};
+const akses=u=>u.role=='mhs'||prodiKu().length>0;
+const prodiAktif=()=>{const l=prodiKu();return l.includes(UI.kp)?UI.kp:l[0]};
+const dosenFak=p=>S.users.filter(u=>u.role=='dosen'&&u.status=='ok'&&u.unit.split('-')[0]==p.split('-')[0]).map(u=>[u.id,u.name]);
+const bolehEk=e=>e.st=='wait'&&prodiKu().includes(user(e.by)?.unit);
+function akadView(){const u=me(),p=prodiAktif(),mk=S.mk.filter(c=>c.prodi==(p||u.unit)),ek=(S.eku||[]).map((e,i)=>[e,i]).filter(([e])=>e.by==u.id||prodiKu().includes(user(e.by)?.unit));
+ let h=title(L('Kurikulum','Curriculum'));
+ if(u.role=='mhs')return h+kurikulumSmt(u.unit);
+ if(p){const ds=dosenFak(p),org=S.users.filter(x=>x.status=='ok'&&(x.role=='mhs'&&x.unit==p||x.role=='dosen'&&ds.some(d=>d[0]==x.id)));
+  h+=`<div class="c"><label>${L('Program studi','Study program')} <select id="kpr">${opts(prodiKu().map(i=>[i,un(i)]),p)}</select></label><div class="f">${btn('gen',L('Susun Kurikulum Otomatis (AI)','Generate curriculum (AI)'),'','p')}</div><small>${L('Simulasi berbasis templat, bukan AI sungguhan. Tinjau sebelum dipakai.','Template simulation, not a real AI. Review before use.')}</small></div>
+  <div class="c"><h2>${L('Mata kuliah & matriks OBE','Courses & OBE matrix')}</h2><table><tr><th>${L('Mata kuliah','Course')}</th><th>PLO 1 2 3 4</th><th>${L('Rerata','Average')}</th><th>${L('Pengampu, PLO per CLO','Lecturer, PLO per CLO')}</th></tr>${mk.map(c=>{const m=enrolled(c);return `<tr><td>${E(c.code+' '+c.name)} (${c.sks})</td><td>${[1,2,3,4].map(n=>c.plo?.includes(n)?'●':'○').join(' ')}</td><td>${m.length?Math.round(m.reduce((a,x)=>a+score(c,x.id),0)/m.length):'-'}</td><td><div class="f"><select id="kd${c.id}">${opts(ds,c.dosen)}</select>${inp('kp'+c.id,'PLO: 1,2',(c.plo||[]).join(','))}${btn('mkSave',L('Simpan','Save'),c.id)}${btn('mkDel',L('Hapus','Delete'),c.id)}</div></td></tr>`}).join('')}</table>
+  <div class="f">${inp('mc',L('Kode','Code'))}${inp('mn',L('Nama mata kuliah','Course name'))}${inp('ms','SKS')}${inp('mse','Semester','1')}<select id="md">${opts(ds,'')}</select>${btn('mkAdd',L('Tambah mata kuliah','Add course'),'','p')}</div></div>
+  <div class="c"><h2>${L('Mahasiswa, Dosen & Dosen Wali','Students, lecturers & advisors')}</h2>${org.map(x=>`<div class="r"><b>${E(x.name)}</b> <small>${R(x.role)}, ${E(x.idn)}</small><div class="f">${x.role=='mhs'?`<select id="wl${x.id}">${opts(ds,x.wali)}</select>${btn('wali',L('Tetapkan wali','Set advisor'),x.id)}`:''}${x.id!=u.id?btn('off',L('Nonaktifkan','Deactivate'),x.id):''}</div></div>`).join('')}
+  <div class="f"><select id="ro">${opts([['',L('Akun baru','New account')],...org.map(x=>[x.id,L('Ubah: ','Edit: ')+x.name])],'')}</select><select id="rr">${opts([['mhs',R('mhs')],['dosen',R('dosen')]],'mhs')}</select>${inp('rn',L('Nama','Name'))}${inp('ri','NIM / NIDN')}${btn('org',L('Simpan akun','Save account'),'','p')}</div></div>`}
+ return h+(p?kartuImpor()+kurikulumSmt(p):'')}
+function ekuView(){const u=me(),mk=S.mk.filter(c=>c.prodi==u.unit),ek=(S.eku||[]).map((e,i)=>[e,i]).filter(([e])=>e.by==u.id||prodiKu().includes(user(e.by)?.unit));
+ return `<div class="c"><h2>${L('Ekuivalensi mata kuliah','Course equivalency')}</h2>${u.role=='mhs'?`<div class="f">${inp('ea',L('Mata kuliah asal','Original course'))}${inp('es','SKS')}${inp('en',L('Nilai huruf','Grade'))}<select id="et">${opts(mk.map(c=>[c.id,c.name]),'')}</select>${btn('ekNew',L('Ajukan','Submit'),'','p')}</div>`:''}${ek.map(([e,i])=>`<div class="r">${sc(e.st)} <b>${E(e.asal)}</b> (${e.sks} SKS, ${E(e.nilai)}) → ${E(course(e.mk)?.name)}<br><small>${nm(e.by)}</small>${bolehEk(e)?`<div class="f">${inp('ec'+i,L('Catatan (wajib)','Note (required)'))}${btn('ekOk',L('Setujui','Approve'),i,'p')}${btn('ekNo',L('Tolak','Reject'),i)}</div>`:''}${trail(e.hist)}</div>`).join('')||kosong(L('Belum ada pengajuan.','No requests.'))}</div>`}
+function ekAct(i,ok){const e=S.eku[i],n=V('ec'+i);if(!e||!bolehEk(e))return;if(!n)return need();h4(e,ok?'ver':'no',user(e.by).name,n)}
+
+const TOPIK='Pengantar|Konsep dasar|Kerangka teori|Metode|Alat analisis|Studi kasus 1|Diskusi terapan|Ujian tengah semester|Pendalaman|Data dan bukti|Studi kasus 2|Etika dan regulasi|Perancangan solusi|Presentasi|Refleksi|Ujian akhir semester'.split('|');
+function soal(topik,n){return [['Langkah awal menganalisis kasus '+topik+'?','Merumuskan masalah dan mengumpulkan data','Langsung memilih solusi','Menyalin solusi lain','Mengabaikan konteks'],['Dasar rekomendasi yang kuat pada '+topik+'?','Bukti yang dapat diperiksa','Pendapat terbanyak','Intuisi saja','Urutan abjad'],['Cara menguji solusi '+topik+'?','Membandingkan hasil dengan kriteria','Tidak perlu diuji','Menunggu keluhan','Menghapus data yang berbeda']].map(([q,benar,...salah],i)=>{const k=(n+i)%4;salah.splice(k,0,benar);return{q,o:salah,k}})}
+let kuis=(k,s)=>s.q.map((x,i)=>`<p>${i+1}. ${E(x.q)}<br>${x.o.map((o,j)=>`<label><input type="radio" name="q${k}_${i}" value="${j}"> ${E(o)}</label>`).join('<br>')}</p>`).join('')+btn('send',L('Kumpulkan kuis','Submit quiz'),k,'p');
+const kirim=A.send;A.send=k=>{const[i,n]=k.split('_'),c=course(i),s=c?.ses[n];if(!s?.q)return kirim(k);if(!enrolled(c).includes(me())||sub(i,S.uid).a[n]||new Date(s.due+'T23:59:59')<new Date())return;
+ const j=s.q.map((x,q)=>document.querySelector(`[name="q${k}_${q}"]:checked`)?.value);if(j.includes(undefined))return msg=L('Jawab semua soal.','Answer every question.');const b=s.q.filter((x,q)=>x.k==j[q]).length;sub(i,S.uid).a[n]={text:'Kuis PG '+b+'/'+s.q.length,ts:now(),score:Math.round(b/s.q.length*100)};log('Kuis '+c.code+' sesi '+n+': '+me().name)};
+
+const kartuMk=card;card=(c,teach)=>{const a=(S.att||{})[c.id],buka=a&&Date.now()<a.exp;let h='';
+ if(teach){const kunci=Object.entries(c.ses).filter(([,s])=>s.q&&s.t).map(([n,s])=>`<p>${L('Sesi','Session')} ${n}: ${s.q.map(x=>E(x.o[x.k])).join('; ')}</p>`).join('');
+  h=`<div class="f"><select id="an${c.id}">${opts(Object.keys(c.ses).map(n=>[n,L('Sesi ','Session ')+n]),a?.n||1)}</select>${btn('absenBuka',L('Buka presensi 15 menit','Open attendance 15 min'),c.id)}</div>`+(buka?`<p>${L('Kode QR (simulasi)','QR code (simulated)')}: <b>${a.kode}</b>, ${Object.keys(a.h[a.n]||{}).length} ${L('hadir','present')}</p>`:'')+(kunci?`<details data-k="key${c.id}"><summary>${L('Kunci jawaban PG','Answer key')}</summary>${kunci}</details>`:'')}
+ else if(buka)h=a.h[a.n]?.[S.uid]?`<p><span class="b ok">${L('Presensi tercatat','Attendance recorded')}</span></p>`:`<div class="f">${inp('ak'+c.id,L('Kode dari QR','Code from QR'))}${btn('absen',L('Hadir via QR','Check in by QR'),c.id+'_qr','p')}${btn('absen',L('Hadir via Wi-Fi kampus (simulasi)','Campus Wi-Fi (simulated)'),c.id+'_wifi')}</div>`;
+ return kartuMk(c,teach).replace(/<\/div>$/,()=>h+'</div>')};
+
+const mkKu=i=>{const c=course(i);return c&&prodiKu().includes(c.prodi)?c:null},orang=i=>{const x=user(i),p=prodiAktif();return x&&p&&(x.role=='mhs'&&x.unit==p||x.role=='dosen'&&dosenFak(p).some(d=>d[0]==i))?x:null};
+Object.assign(A,{
+ spOk:i=>sempro(i,true),spNo:i=>sempro(i,false),
+ gen:()=>{const p=prodiAktif(),d=p&&dosenFak(p)[0];if(!d)return msg=L('Belum ada dosen di fakultas ini.','No lecturer in this faculty.');let baru=0;
+  ['Dasar','Metodologi','Analitika','Proyek Terapan'].forEach((x,j)=>{const name=x+' '+un(p).replace(/^S\d /,'');if(S.mk.some(c=>c.prodi==p&&c.name==name))return;baru++;
+   const c=newCourse({id:'K'+Date.now()+j,code:'AI'+(S.mk.length+101),name,sks:3,sem:j+1,dosen:d[0],prodi:p,clo:['Menjelaskan konsep '+name,'Menerapkan '+name+' pada kasus'],plo:[j%4+1,(j+1)%4+1]});
+   Object.values(c.ses).forEach((s,n)=>{s.m=name+': '+TOPIK[n];s.t='';if((n+1)%4==0){s.t=['Kuis PG 1','UTS (PG)','Kuis PG 2','UAS (PG)'][(n+1)/4-1];s.q=soal(name,n)}});S.mk.push(c)});
+  log('AI Curriculum: '+baru+' MK, '+un(p));msg=L(baru+' mata kuliah dibuat.',baru+' courses created.')},
+ mkAdd:()=>{const p=prodiAktif(),code=V('mc'),name=V('mn'),sks=+V('ms');if(!p||!code||!name||!(sks>0&&sks<=6)||!V('md')||S.mk.some(c=>c.code==code)||!(+V('mse')>=1&&+V('mse')<=lamaSmt(p)))return msg=L('Lengkapi data: kode unik, SKS 1-6, pengampu.','Unique code, 1-6 credits and lecturer required.');S.mk.push(newCourse({id:'K'+Date.now(),code,name,sks,sem:+V('mse'),dosen:V('md'),prodi:p,clo:['Menjelaskan konsep dasar '+name]}));log('Tambah MK '+code)},
+ mkSave:i=>{const c=mkKu(i);if(!c)return;c.dosen=V('kd'+i)||c.dosen;c.plo=V('kp'+i).split(',').map(Number).filter(n=>n>=1&&n<=4);log('Ubah MK '+c.code)},
+ mkDel:i=>{const c=mkKu(i);if(!c)return;if(Object.values(S.reg).some(r=>r.mk.includes(i))||Object.keys(S.subs).some(k=>k.startsWith(i+'|')))return msg=L('MK sudah dipakai di KRS atau penilaian.','Course is used in KRS or grading.');S.mk=S.mk.filter(x=>x!=c);log('Hapus MK '+c.code)},
+ wali:i=>{const x=orang(i);if(!x||!V('wl'+i))return;x.wali=V('wl'+i);log('Dosen wali '+x.name+' → '+user(x.wali).name)},
+ off:i=>{const x=orang(i);if(!x||i==S.uid)return;x.status='no';log('Nonaktifkan akun: '+x.name)},
+ org:()=>{const p=prodiAktif(),old=V('ro'),x=old&&orang(old),name=V('rn'),idn=V('ri');if(!p||old&&!x)return;if(!name||!idn||S.users.some(y=>y.idn==idn&&y.id!=old))return msg=L('Isi nama dan nomor induk unik.','Name and unique ID required.');
+  if(x)Object.assign(x,{name,idn});else{const role=V('rr');S.users.push({id:'x'+Date.now(),name,idn,role,unit:role=='mhs'?p:p.split('-')[0],wali:role=='mhs'?dosenFak(p)[0]?.[0]:undefined,jab:[],title:'',addr:'-',phone:'-',skill:'',status:'ok',kum:[0,0,0,0],xp:0})}log('Simpan akun: '+name)},
+ absenBuka:i=>{const c=course(i);if(!c||c.dosen!=S.uid)return;S.att=S.att||{};const a=S.att[i]||(S.att[i]={h:{}});Object.assign(a,{n:V('an'+i),kode:String(Math.floor(1e5+Math.random()*9e5)),exp:Date.now()+9e5});log('Presensi dibuka: '+c.code+' sesi '+a.n)},
+ absen:x=>{const[i,m]=x.split('_'),a=S.att?.[i];if(!a||Date.now()>a.exp||!enrolled(course(i)).includes(me()))return;if(m=='qr'&&V('ak'+i)!=a.kode)return msg=L('Kode salah.','Wrong code.');(a.h[a.n]=a.h[a.n]||{})[S.uid]=now();log('Hadir ('+m+'): '+me().name+', '+course(i).code)},
+ ekNew:()=>{const asal=V('ea'),sks=+V('es'),nilai=V('en'),mk=V('et');if(me().role!='mhs'||!asal||!(sks>0)||!nilai||!mk)return need();S.eku=S.eku||[];const e={kind:'Ekuivalensi',by:S.uid,asal,sks,nilai,mk,hist:[]};S.eku.push(e);h4(e,'wait','Kaprodi '+un(me().unit))},
+ ekOk:i=>ekAct(i,true),ekNo:i=>ekAct(i,false)
+});
+const antre=queue;queue=()=>{const q=antre();(S.eku||[]).forEach((e,i)=>{if(bolehEk(e))q.push({v:'siakad:eku',t:'Ekuivalensi: '+user(e.by).name,sel:`[data-a="ekOk"][data-x="${i}"]`,b:sc(e.st),ts:last(e)})});return q};
+const isi2=content;content=u=>view=='akad'&&akses(u)?akadView():isi2(u);
+document.addEventListener('change',e=>{if(e.target.id=='kpr'){UI.kp=e.target.value;render()}if(e.target.dataset?.mk)$('sks').textContent=[...document.querySelectorAll('[data-mk]:checked')].reduce((t,x)=>t+course(x.dataset.mk).sks,0)});
+/* === FASE 3: Kemahasiswaan, DeLA/SKPI, PDF resmi, gambar Suara Civitas === */
+const TK=[10,20,40,60],F=(i,e,t)=>[i,e,t];
+const LY={
+tak:['TAK',['fak'],[F('Nama kegiatan','Activity'),F('Tingkat','Level',['Prodi','Universitas','Nasional','Internasional']),F('Peran/prestasi','Role/award'),F('Tanggal','Date','date'),F('Bukti','Proof','file')]],
+isam:['iSAM (UKM)',['fak'],[F('UKM','Club',['Olahraga','Seni','Riset','Kewirausahaan']),F('Judul proposal/laporan','Proposal/report title'),F('Anggaran (Rp)','Budget','number'),F('Berkas','File','file')]],
+beasiswa:['Beasiswa',['fak','keu'],[F('Program','Program',['Prestasi','Bantuan ekonomi','Eksternal']),F('IPK','GPA'),F('Alasan','Reason'),F('Berkas','File','file')]],
+dispen:['Dispensasi',['wali','prodi'],[F('Alasan','Reason',['Tugas kampus','Lomba','Medis']),F('Tanggal','Date','date'),F('Mata kuliah','Course'),F('Bukti','Proof','file')]],
+konseling:['Konseling',['konsel'],[F('Jadwal pilihan','Preferred date','date'),F('Sesi','Session',['Pagi','Siang']),F('Topik singkat','Short topic')]],
+khadir:['KampusHadir',['keu'],[F('Bantuan','Aid',['Cicilan','Penundaan','Penyesuaian golongan']),F('Nominal UKT (Rp)','Tuition','number'),F('Kondisi ekonomi','Circumstances'),F('Bukti','Proof','file')]],
+lac:['LAC',['kur'],[F('Layanan','Service',['EPrT','ECCT','Kelas persiapan']),F('Tanggal','Date','date')]],
+tracer:['Tracer Study',['kur'],[F('Status','Status',['Bekerja','Wirausaha','Studi lanjut','Mencari kerja']),F('Masa tunggu (bulan)','Waiting months','number'),F('Sesuai bidang studi','Relevant',['Ya','Tidak']),F('Instansi','Employer')]],
+dela:['DeLA & Dokumen Kelulusan',['kur'],[F('Dokumen dilegalisir','Document',['Ijazah','Transkrip']),F('Jumlah salinan','Copies','number'),F('Keperluan','Purpose')]]};
+const SIAPA={wali:['Dosen Wali',r=>user(r.by)?.wali==S.uid],prodi:['Kaprodi',r=>J()[0].startsWith('Kaprodi')&&J()[1]==user(r.by)?.unit],fak:['TPA Fakultas',r=>tj('TPA Fakultas',user(r.by))],keu:['TPA Keuangan',r=>tj('TPA Keuangan',user(r.by))],kur:['TPA Kurikulum & Akademik',()=>me().role=='tpa'&&J()[0]=='TPA Kurikulum & Akademik'],konsel:['TPA Konseling',()=>J()[0]=='TPA Konseling']};
+const bolehReq=r=>r.st=='wait'&&!!user(r.by)&&SIAPA[LY[r.m][1][r.step]][1](r);
+const selesai=i=>{const w=S.wis[i];return w?.st=='tiket'&&!!(S.wp[w.p].done||new Date(S.wp[w.p].date+'T23:59:59')<new Date())};
+const syarat=(m,i)=>m=='dela'?selesai(i):m=='tracer'?S.yud[i]?.st=='lulus':m=='beasiswa'?beasiswaKu(i).length>0:true;
+function jejak(r,st,to,note=''){r.st=st;r.hist.push({by:S.uid,ctx:J()[0]||R(me().role),to:'',toCtx:to,st,note,ts:now()});if(r.m!='konseling')log(LY[r.m][0]+': '+me().name+' → '+to)}
+const takTop=i=>(S.req||[]).filter(r=>r.m=='tak'&&r.by==i&&r.st=='ver').sort((a,b)=>b.poin-a.poin).slice(0,5);
+function mhswView(){const u=me(),mhs=u.role=='mhs',lihat=m=>m!='beasiswa'||!mhs||beasiswaKu(u.id).length>0||(S.req||[]).some(r=>r.m==m&&r.by==u.id),k=LY[UI.mod]&&lihat(UI.mod)?UI.mod:'tak';
+ const list=(S.req||[]).map((r,i)=>[r,i]).filter(([r])=>r.m==k&&(r.by==u.id||bolehReq(r)||r.hist.some(h=>h.by==u.id)));
+ let h=title(L('Kemahasiswaan','Student affairs'))+`<div class="f">${Object.entries(LY).filter(([m])=>lihat(m)).map(([m,x])=>btn('mod',x[0],m,m==k?'p':'')).join('')}</div>`;
+ if(k=='dela'){if(mhs)h+=`<div class="c"><h2>${L('Dokumen Kelulusan','Graduation documents')}</h2>${selesai(u.id)?`<div class="f">${[['ijz',L('Ijazah','Diploma')],['trn',L('Transkrip Nilai','Transcript')],['skpi','SKPI']].map(([d,n])=>btn('pvd','PDF '+n,d+':'+u.id)).join('')}</div>`:`<p>${L('Terbuka setelah Wisuda Anda selesai.','Opens after your graduation ceremony.')}</p>`}</div>`;
+  if(u.role=='tpa'&&J()[0]=='TPA Kurikulum & Akademik')h+=`<div class="c"><h2>${L('Pelaksanaan wisuda','Ceremonies')}</h2>${S.wp.map((p,x)=>`<div class="r">${E(p.name)} ${p.done?'✓':btn('wsDone',L('Tandai selesai (demo)','Mark as held (demo)'),x)}</div>`).join('')}</div>`}
+ h+=`<div class="c"><h2>${LY[k][0]}</h2>`;
+ if(mhs&&syarat(k,u.id))h+=`<div class="g">${LY[k][2].map(([i,e,t],n)=>`<label>${L(i,e)}<br>${Array.isArray(t)?`<select id="q${n}">${opts((k=='beasiswa'&&n==0?beasiswaKu(u.id):t).map(x=>[x,x]),'')}</select>`:t=='file'?'<input type="file" data-f>':`<input id="q${n}" type="${t||'text'}"${k=='beasiswa'&&n==1?` value="${ipk(u.id)?.toFixed(2)??'Belum ada'}" readonly`:''}>`}</label>`).join('')}</div><p>${btn('rq',L('Ajukan','Submit'),k,'p')}</p>`;
+ else if(mhs&&k!='dela')h+=kosong(L('Terbuka setelah lulus Yudisium.','Opens after Yudisium.'));
+ return h+(list.map(([r,i])=>`<div class="r">${sc(r.st)} <b>${nm(r.by)}</b>${r.poin?`, ${r.poin} ${L('poin','points')}`:''}<p>${r.f.map(([a,b])=>E(a)+': '+E(b)).join('<br>')}</p>${r.st=='wait'?`<small>${L('Menunggu','Waiting for')}: ${SIAPA[LY[k][1][r.step]][0]}</small>`:''}${bolehReq(r)?`<div class="f">${inp('rn'+i,L('Catatan (wajib)','Note (required)'))}${btn('rOk',L('Setujui','Approve'),i,'p')}${btn('rNo',L('Tolak','Reject'),i)}</div>`:''}${trail(r.hist)}</div>`).join('')||`<p>${kosong(L('Belum ada data.','No records.'))}</p>`)+'</div>'}
+function putus(i,ok){const r=S.req[i],n=V('rn'+i);if(!r||!bolehReq(r))return;if(!n)return need();if(!ok)return jejak(r,'no',user(r.by).name,n);r.step++;const next=LY[r.m][1][r.step];jejak(r,next?'wait':'ver',next?SIAPA[next][0]:user(r.by).name,n)}
+
+function dokumen(x){const[t,i]=x.split(':'),u=me(),admin=['super','fak'].includes(u.role)||u.role=='tpa';let pemilik=i,judul,no,isi,sv;
+ if(t=='srt'){sv=S.svc[i];if(!sv||sv.st=='no')return;pemilik=sv.by}
+ const m=user(pemilik);if(!m||pemilik!=u.id&&!admin&&!(t=='srt'&&officers(sv).some(o=>o.id==u.id)))return;
+ const y=S.yud[pemilik],w=S.wis[pemilik];
+ if(t=='srt'){judul=sv.k=='ket'?'SURAT KETERANGAN':'BUKTI LAYANAN '+SV[sv.k][0].toUpperCase();no=sv.no||'DRAF-'+(+i+1);isi=`Nama: ${m.name}\nNomor induk: ${m.idn}\nUnit: ${un(m.unit)}\n\n${sv.k=='ket'?'Tercatat aktif di '+S.pt.nama+'.':''}\n${(sv.f||[]).map(([a,,v])=>a+': '+(Array.isArray(v)?v[0]:v)).join('\n')}`}
+ else if(t=='skl'){if(!y?.skl)return;judul='SURAT KETERANGAN LULUS';no=y.skl;isi=`${m.name} (${m.idn}), ${un(m.unit)}, dinyatakan LULUS dari ${S.pt.nama}.`}
+ else if(t=='wis'){if(w?.st!='tiket')return;const p=S.wp[w.p];judul='UNDANGAN WISUDA';no=w.no;isi=`Kepada ${m.name} (${m.idn})\nAnda diundang pada ${p.name}\nTanggal: ${p.date}\nSesi: ${w.ses}\nLokasi: ${p.loc}\n\nPersiapan:\n${p.prep}`}
+ else{if(!selesai(pemilik))return;no=t.toUpperCase()+'-'+m.idn;const head=`${m.name} (${m.idn})\n${un(m.unit)}\n\n`;
+  if(t=='ijz'){judul='IJAZAH';isi=head+'Telah menyelesaikan seluruh persyaratan pendidikan dan dinyatakan lulus.'}
+  else if(t=='trn'){judul='TRANSKRIP NILAI';isi=head+(rec(pemilik).mk.map(course).filter(Boolean).map(c=>`${c.code}  ${c.name}  ${c.sks} SKS  Nilai: ${sub(c.id,pemilik).final?.v??'belum disahkan'}`).join('\n')||'Belum ada mata kuliah tercatat.')}
+  else{judul='SURAT KETERANGAN PENDAMPING IJAZAH';isi=head+'5 prestasi TAK terbaik (terverifikasi):\n'+(takTop(pemilik).map((r,n)=>`${n+1}. ${r.f[0][1]}, ${r.f[2][1]}, tingkat ${r.f[1][1]} (${r.poin} poin)`).join('\n')||'Belum ada TAK terverifikasi.')}}
+ const dekan=S.users.find(z=>z.jab.some(j=>j[0]=='Dekan'&&j[1]==fac(m)));
+ return{draft:t=='srt'&&sv.st!='done',pt:S.pt.nama.toUpperCase(),addr:S.pt.alamat+' | '+S.pt.kontak,title:judul,meta:[['Nomor',no],['Tanggal',new Date().toLocaleDateString('id-ID',{dateStyle:'long'})]],body:isi,att:'',sign:['Dekan',dekan?.name||'-',dekan?.idn||''],ok:'DOKUMEN SIMULASI, bukan dokumen resmi.'}}
+const pvLama=preview;preview=b=>{if(b.dataset.a!='pvd')return pvLama(b);const m=dokumen(b.dataset.x);if(!m)return;const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="c pvw" role="dialog" aria-modal="true">${a4(m)}<small id="pdfmsg" style="color:#b91c1c"></small><div class="f"><button data-m="0">${L('Tutup','Close')}</button><button class="p" data-m="1">Download PDF</button></div></div>`;
+ o.onclick=e=>{const k=e.target.dataset?.m;if(k=='0')o.remove();if(k=='1')savePdf(m,$('pdfmsg'))};document.body.appendChild(o)};
+
+Object.assign(A,{
+ mod:k=>UI.mod=k,
+ rq:k=>{const u=me();if(u.role!='mhs'||!syarat(k,u.id))return;const file=document.querySelector('[data-f]')?.files[0]?.name,f=LY[k][2].map(([i,,t],n)=>[i,t=='file'?file||'':V('q'+n)]);
+  if(k=='beasiswa'){if(!beasiswaKu(u.id).includes(f[0][1]))return msg='Anda belum memenuhi syarat program ini.';f[1][1]=ipk(u.id)?.toFixed(2)??'Belum ada'}
+  if(f.some(x=>!x[1]))return msg=L('Lengkapi semua isian dan berkas.','Complete every field and file.');
+  S.req=S.req||[];const r={m:k,by:u.id,f,step:0,hist:[]};if(k=='tak')r.poin=TK[LY.tak[2][1][2].indexOf(f[1][1])];S.req.push(r);jejak(r,'wait',SIAPA[LY[k][1][0]][0])},
+ rOk:i=>putus(i,true),rNo:i=>putus(i,false),
+ wsDone:x=>{if(J()[0]!='TPA Kurikulum & Akademik')return;S.wp[x].done=1;log('Wisuda selesai: '+S.wp[x].name)}
+});
+const antre3=queue;queue=()=>{const q=antre3();(S.req||[]).forEach((r,i)=>{if(bolehReq(r))q.push({v:'mhsw:'+r.m,t:LY[r.m][0]+': '+user(r.by).name,sel:`[data-a="rOk"][data-x="${i}"]`,b:sc(r.st),ts:last(r)})});return q};
+const pergi=A.go;A.go=x=>{UI.img=null;const[v,m]=x.split(':');if(v=='mhsw'){if(m)UI.mod=m;x=v}pergi(x)};
+const isi3=content;content=u=>view=='mhsw'&&u.role!='ortu'?mhswView():isi3(u);
+const kirimPost=A.post;A.post=()=>{const n=S.posts.length;kirimPost();if(S.posts.length==n||!UI.img)return;S.posts[0].img=UI.img;UI.img=null;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){delete S.posts[0].img;msg=L('Penyimpanan penuh, terkirim tanpa gambar.','Storage full, posted without image.')}};
+const gambar3=render;render=()=>{if(S&&!user('konsel'))S.users.push({id:'konsel',name:'Ayu Pratiwi',role:'tpa',unit:'root',idn:'NIP-107',jab:[['TPA Konseling','root']],title:'',addr:'Jakarta',phone:'-',skill:'',status:'ok',kum:[0,0,0,0],xp:100});gambar3()};
+/* === FASE 4: Hierarki jabatan, DAWAI, PPM, Agenda & Tindak Lanjut === */
+const pegang=(j,un_)=>S.users.some(x=>x.jab.some(y=>y[0]==j&&y[1]==un_));
+const aktif=p=>p?J()[0]==p[0]&&J()[1]==p[1]:me().role=='super';
+const DIVWD1=['Administrasi Akademik','Laboratorium','Kemahasiswaan'],DIVWD2=['Keuangan','Aset & Fasilitas','Sumber Daya Manusia'];
+function tahap(j,unit){const f=unit.split('-')[0],dk=['Dekan',f],dep=unit.split('-').slice(0,2).join('-'),kd=['Kepala Departemen Ilmu',dep],ada=p=>pegang(...p)?p:dk;
+ if(/^(Wakil Rektor|Dekan$|Sekretaris Universitas)/.test(j))return [['Rektor','rek']];
+ if(j=='Direktur'){const w=S.units.find(x=>x.id==unit)?.p||'';return [/^wr/.test(w)&&pegang('Wakil Rektor '+w.slice(2),w)?['Wakil Rektor '+w.slice(2),w]:['Rektor','rek']]}
+ if(/^(Wakil Dekan|Sekretaris Fakultas|Kepala Departemen|Ketua Kelompok)/.test(j))return [dk];
+ if(/^Kepala Divisi /.test(j))return [ada(['Wakil Dekan '+(DIVWD2.includes(j.slice(14))?2:1),f])];
+ if(/^Sekprodi/.test(j))return [ada(kd)];
+ if(/^Kaprodi/.test(j))return pegang(...kd)?[kd,dk]:[dk];
+ return [null]}
+const semuaPos=()=>[...posisi().filter(p=>p[0]!='Kepala Divisi Administrasi'),['Sekretaris Universitas','sekuniv'],...S.units.filter(x=>x.t=='fak').flatMap(x=>[['Sekretaris Fakultas',x.id],...[...DIVWD1,...DIVWD2].map(d=>['Kepala Divisi '+d,x.id])])];
+const cocok=(u,j)=>/^Kepala Divisi/.test(j)?u.role=='tpa':/^Sekretaris/.test(j)?['tpa','dosen'].includes(u.role):u.role=='dosen';
+function jejakU(o,st,to,note=''){o.st=st;o.hist.push({by:S.uid,ctx:J()[0]||R(me().role),to:'',toCtx:to,st,note,ts:now()});log((o.kind||'Jabatan')+': '+me().name+' → '+to+', '+LS[st][0])}
+const bolehUsul=o=>o.st=='wait'&&o.u!=S.uid&&aktif(tahap(o.j,o.unit)[o.step]||tahap(o.j,o.unit).at(-1));
+jabCard=()=>{const boleh=semuaPos().filter(p=>aktif(tahap(...p)[0])),list=(S.usul||[]).map((o,i)=>[o,i]).filter(([o])=>o.u==S.uid||bolehUsul(o)||o.hist.some(h=>h.by==S.uid));
+ if(!boleh.length&&!list.length)return '';const us=S.users.filter(u=>u.status=='ok'&&u.id!=S.uid&&['dosen','tpa'].includes(u.role));
+ return `<div class="c"><h2>${L('Penetapan jabatan','Appointments')}</h2><small>${L('Bertindak sebagai','Acting as')}: ${E(J()[0]||R(me().role))}. ${L('Daftar hanya memuat jabatan yang menjadi wewenang Anda.','Only positions under your authority are listed.')}</small>
+ ${boleh.length?`<div class="f"><select id="au">${opts(us.map(u=>[u.id,u.name]),'')}</select><select id="ap">${opts(boleh.map(p=>[p.join('@'),p[0]+', '+un(p[1])]),'')}</select>${btn('assignJab',L('Tetapkan / Usulkan','Appoint / Propose'),'','p')}</div>`:''}
+ ${list.map(([o,i])=>`<div class="r">${sc(o.st)} <b>${nm(o.u)}</b>: ${E(o.j)}, ${E(un(o.unit))}${bolehUsul(o)?`<div class="f">${inp('un'+i,L('Catatan (wajib)','Note (required)'))}${btn('usOk',L('Setujui','Approve'),i,'p')}${btn('usNo',L('Tolak','Reject'),i)}</div>`:''}${trail(o.hist)}</div>`).join('')}
+ ${S.users.flatMap(u=>u.jab.map((j,i)=>[u,j,i])).filter(([u,j])=>u.id!=S.uid&&boleh.some(p=>p[0]==j[0]&&p[1]==j[1])&&tahap(...j).length==1).map(([u,j,i])=>`<div class="r">${E(u.name)}: ${E(j[0])}, ${E(un(j[1]))} ${btn('relJab',L('Lepas','Release'),u.id+'|'+i)}</div>`).join('')}</div>`};
+function usulkan(uid,j,unit,step){S.usul=S.usul||[];if(S.usul.some(o=>o.st=='wait'&&o.u==uid&&o.j==j&&o.unit==unit))return msg=L('Usulan ini sudah ada.','Already proposed.');const o={u:uid,j,unit,step,hist:[]};S.usul.push(o);const t=tahap(j,unit)[step];jejakU(o,'wait',t?t[0]:'Superadmin');msg=L('Usulan dikirim.','Proposal sent.')}
+function putusUsul(i,ok){const o=S.usul[i],n=V('un'+i);if(!o||!bolehUsul(o))return;if(!n)return need();if(!ok)return jejakU(o,'no',user(o.u).name,n);const t=tahap(o.j,o.unit);
+ if(o.step+1<t.length){o.step++;return jejakU(o,'wait',t[o.step][0],n)}const u=user(o.u),e=cek(u,o.j,o.unit);if(e)return tolak(e);assign(u,o.j,o.unit);jejakU(o,'ver',u.name,n)}
+const terima=A.take;
+Object.assign(A,{
+ assignJab:()=>{const u=user(V('au')),[j,unit]=V('ap').split('@');if(!u||!unit)return;const t=tahap(j,unit);if(!aktif(t[0]))return;if(!cocok(u,j))return tolak(L('Kepala Divisi untuk Tenaga Kependidikan; jabatan akademik untuk Dosen.','Division heads are staff; academic posts are lecturers.'));
+  const e=cek(u,j,unit);if(e)return tolak(e);if(t.length>1)return usulkan(u.id,j,unit,1);assign(u,j,unit);msg=L('Jabatan ditetapkan.','Appointed.')},
+ relJab:x=>{const[id,i]=x.split('|'),u=user(id),j=u?.jab[i];if(j&&aktif(tahap(...j)[0]))release(u,+i,'dilepas')},
+ take:x=>{const u=me5(),v=x.split('@');if(v[0]=='Rektor')return terima(x);if(!eligible(u).some(e=>e.join('@')==x))return;const bad=cek(u,...v);if(bad)return tolak(bad);usulkan(u.id,v[0],v[1],0)},
+ usOk:i=>putusUsul(i,true),usNo:i=>putusUsul(i,false)
+});
+
+function dawaiView(){const staf=me().role!='mhs';return title('DAWAI',`<input id="cari" placeholder="${L('Cari nama atau keahlian','Search name or expertise')}">`)+`<div class="g">${S.users.filter(u=>['dosen','tpa'].includes(u.role)&&u.status=='ok').map(u=>`<div class="c dw"><b>${E(u.name)}</b><br><small>${E(u.title)} ${E(un(u.unit))}</small><p>${L('Keahlian','Expertise')}: ${E(u.skill||'-')}<br>${L('Publikasi terverifikasi','Verified publications')}: ${S.pub.filter(p=>p.by==u.id&&p.st=='ver').map(p=>E(p.title)).join('; ')||'-'}<br>${L('Bimbingan TA','Projects supervised')}: ${Object.values(S.ta).filter(t=>t.pb==u.id).length}<br>PPM: ${(S.ppm||[]).filter(x=>x.by==u.id).map(x=>E(x.judul)).join('; ')||'-'}${staf?'<br>KUM: '+u.kum.reduce((a,b)=>a+b):''}</p></div>`).join('')}</div>`}
+
+const PP=[['Proposal','kk'],['Kontrak','wr'],['Laporan kemajuan','own'],['Review kemajuan','kk'],['Laporan akhir & luaran','own'],['Pengesahan','wr']];
+const giliran=x=>x.st=='wait'&&({own:()=>x.by==S.uid,kk:()=>J()[0]=='Ketua Kelompok Riset'&&J()[1]==x.kk&&x.by!=S.uid,wr:()=>J()[0]=='Wakil Rektor 3'&&x.by!=S.uid})[PP[x.step][1]]();
+function ppmView(){const u=me();return title('PPM')+(hibahKu(u).length?`<div class="c"><div class="f"><select id="pj0">${opts(hibahKu(u),'')}</select>${inp('pj1',L('Judul','Title'))}${inp('pj2',L('Dana diajukan (Rp)','Funding requested'))}<select id="pj3">${opts(S.units.filter(x=>x.t=='kk').map(x=>[x.id,x.n]),'feb-k0')}</select>${btn('ppmNew',L('Ajukan proposal','Submit proposal'),'','p')}</div></div>`:'')+(S.ppm||[]).map((x,i)=>[x,i]).filter(([x])=>x.by==u.id||giliran(x)||x.hist.some(h=>h.by==u.id)).map(([x,i])=>`<div class="c">${sc(x.st)} <b>${E(x.judul)}</b><br><small>${nm(x.by)}, Rp ${E(x.dana)}. ${L('Tahap','Stage')}: ${PP[x.step][0]}</small>${giliran(x)?`<div class="f">${inp('pm'+i,L('Catatan / isi laporan','Note / report'))}${btn('ppmOk',PP[x.step][1]=='own'?L('Kirim laporan','Send report'):L('Setujui','Approve'),i,'p')}${PP[x.step][1]!='own'?btn('ppmNo',L('Tolak','Reject'),i):''}</div>`:''}${trail(x.hist)}</div>`).join('')}
+function ppmAct(i,ok){const x=S.ppm[i],n=V('pm'+i);if(!x||!giliran(x))return;if(!n)return need();if(!ok)return jejakU(x,'no',user(x.by).name,n);if(x.step<5){x.step++;return jejakU(x,'wait',PP[x.step][0],n)}user(x.by).kum[x.jenis]+=15;jejakU(x,'ver',user(x.by).name,n)}
+
+const agKunci=n=>S.uid+'|'+jabNow()[0]+'|'+n;
+let agendaCard;
+Object.assign(A,{
+ agPilih:n=>{const u=me5(),c=+V('ac'+n),note=V('ag'+n);if(note.split(/\s+/).filter(Boolean).length<20)return msg=L('Pertimbangan minimal 20 kata.','At least 20 words.');const cost=[20,10,5][c];if(u.en<cost)return msg=L('Energi tidak cukup.','Not enough energy.');u.en-=cost;S.agenda[agKunci(n)+'|'+S.sem]={c,note,ts:now()};log('Agenda: arah kebijakan dipilih, '+jabNow()[0])},
+ agKirim:n=>{const u=me5(),j=jabNow(),k=j&&mkey(j[0]),id=agKunci(n),key=id+'|'+S.sem,d=S.agenda[key];if(!k||!d||S.done[id]!=null||!kirimAgenda(n,key))return;
+  const c=d.c,p=+M[k][n][0],v=[0,0,0,0];v[p]+=[4,1,-3][c];if(c==0&&p!=1)v[1]-=1;if(c==1)v[(p+1)%4]-=2;u.contrib=u.contrib||[0,0,0,0];v.forEach((x,i)=>{S.score[i]=Math.max(0,Math.min(100,S.score[i]+x));u.contrib[i]+=x});
+  const telat=Date.now()>S.sla[key];u.xp+=[30,10,0][c];u.kpi=Math.max(0,Math.min(100,u.kpi+[3,0,-3][c]-(telat?2:0)));u.misi=(u.misi||0)+1;u.misiSem=(u.misiSem||0)+1;S.done[id]=c;msg=L('Naskah terkirim. XP, KPI, dan skor kampus diperbarui.','Sent. XP, KPI and campus score updated.')},
+ ppmNew:()=>{const judul=V('pj1'),dana=V('pj2');if(!hibahKu(me()).some(h=>h[0]==V('pj0'))||!judul||!dana)return need();S.ppm=S.ppm||[];const x={kind:'PPM',by:S.uid,jenis:+V('pj0'),judul,dana,kk:V('pj3'),step:0,hist:[]};S.ppm.push(x);jejakU(x,'wait','Ketua Kelompok Riset')},
+ ppmOk:i=>ppmAct(i,true),ppmNo:i=>ppmAct(i,false)
+});
+const antre4=queue;queue=()=>{const q=antre4().filter(x=>!x.sel.startsWith('[data-a="take"]')||!(S.usul||[]).some(o=>o.st=='wait'&&o.u==S.uid&&x.sel.includes(o.j+'@'+o.unit)));
+ (S.usul||[]).forEach((o,i)=>{if(bolehUsul(o))q.push({v:'struct',t:'Jabatan '+o.j+': '+user(o.u).name,sel:`[data-a="usOk"][data-x="${i}"]`,b:sc(o.st),ts:last(o)})});
+ (S.ppm||[]).forEach((x,i)=>{if(giliran(x))q.push({v:'ppm',t:'PPM: '+x.judul,sel:`[data-a="ppmOk"][data-x="${i}"]`,b:sc(x.st),ts:last(x)})});return q};
+const isi4=content;content=u=>u.role!='ortu'&&view=='dawai'?dawaiView():u.role!='ortu'&&view=='ppm'?ppmView():isi4(u);
+document.addEventListener('input',e=>{if(e.target.id=='cari'){const q=e.target.value.toLowerCase();document.querySelectorAll('.dw').forEach(d=>d.hidden=!d.textContent.toLowerCase().includes(q))}});
+/* === TAHAP 2: Kurikulum per semester, impor Excel/CSV, ekuivalensi di SIAKAD, QR, kelompok belajar === */
+const jenjang=p=>+(p.split('-s')[1]||1),lamaSmt=p=>({1:8,2:4,3:7})[jenjang(p)];
+const KOLOM=['Kode MK','Nama MK','SKS','Semester','CLO','PLO'];
+function kurikulumSmt(p){const mk=S.mk.filter(c=>c.prodi==p),n=Math.max(lamaSmt(p),...mk.map(c=>+c.sem||1));
+ return `<div class="c"><h2>${L('Kurikulum','Curriculum')} ${E(un(p))} (S${jenjang(p)}, ${lamaSmt(p)} semester)</h2>${Array.from({length:n},(_,i)=>{const l=mk.filter(c=>c.sem==i+1);return `<details data-k="smt${i}" open><summary><b>Semester ${i+1}</b>, ${l.reduce((a,c)=>a+c.sks,0)} SKS</summary>${l.length?`<div style="overflow-x:auto"><table><tr><th>Kode</th><th>Mata kuliah</th><th>SKS</th><th>CLO</th><th>PLO</th></tr>${l.map(c=>`<tr><td>${E(c.code)}</td><td>${E(c.name)}</td><td>${c.sks}</td><td>${c.clo.map(E).join('<br>')}</td><td>${(c.plo||[]).join(', ')||'-'}</td></tr>`).join('')}</table></div>`:`<p>${kosong('Belum ada mata kuliah.')}</p>`}</details>`}).join('')}</div>`}
+const kartuImpor=()=>`<div class="c"><h2>Impor Kurikulum</h2><small>Pisahkan CLO dengan tanda | dan PLO (1–4) dengan koma. Kode yang sama di prodi ini akan diperbarui.</small><div class="f">${btn('tpl','Download Template Excel','xlsx')}${btn('tpl','Download Template CSV','csv')}</div><div class="f"><input type="file" id="fimp" accept=".xlsx,.xls,.csv">${btn('imp','Upload/Import File','','p')}</div></div>`;
+async function impor(f,p){try{if(!window.XLSX)throw 0;
+ const wb=/\.csv$/i.test(f.name)?XLSX.read((await f.text()).replace(/^\uFEFF/,''),{type:'string',raw:true}):XLSX.read(await f.arrayBuffer());
+ const rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''}),dosen=dosenFak(p)[0]?.[0];
+ if(!dosen)msg='Belum ada dosen di fakultas ini.';
+ else if(!rows.length||!KOLOM.every(k=>k in rows[0]))msg='Kolom tidak sesuai template: '+KOLOM.join(', ');
+ else{let baru=0,ubah=0;const tolak=[];
+  rows.forEach((r,i)=>{const [code,name,sks,sem,clo,plo]=KOLOM.map(k=>String(r[k]).trim()),cl=clo.split('|').map(x=>x.trim()).filter(Boolean);
+   let c=S.mk.find(x=>x.code==code);
+   if(!code||!name||!(+sks>0&&+sks<=6)||!(Number.isInteger(+sem)&&+sem>=1&&+sem<=lamaSmt(p))||!cl.length||c&&c.prodi!=p)return tolak.push(i+2);
+   const o={code,name,sks:+sks,sem:+sem,clo:cl,plo:plo.split(/[,;]/).map(Number).filter(n=>n>=1&&n<=4)};
+   if(c){Object.assign(c,o);ubah++}else{c=newCourse({...o,id:'I'+Date.now()+i,dosen,prodi:p});S.mk.push(c);baru++}
+   Object.values(c.ses).forEach(s=>s.clo=Math.min(s.clo,cl.length-1))});
+  log(`Impor kurikulum ${un(p)}: ${baru} baru, ${ubah} diperbarui`);
+  msg=`Impor selesai: ${baru} MK baru, ${ubah} diperbarui.`+(tolak.length?` Baris ditolak: ${tolak.join(', ')}.`:'')}
+}catch(e){msg='File tidak dapat dibaca. Periksa format dan koneksi internet (pustaka Excel).'}
+ save();render()}
+/* Kelompok belajar khusus Mahasiswa */
+const mhsAktif=()=>S.users.filter(u=>u.role=='mhs'&&u.status=='ok');
+const grupKu=id=>(S.grup||[]).find(g=>g.id==id&&g.anggota.includes(S.uid));
+function grupView(){const u=me(),l=(S.grup||[]).filter(g=>g.anggota.includes(u.id)),g=grupKu(UI.grup)||l[0],lain=mhsAktif().filter(m=>m.id!=u.id);
+ let h=`<div class="c"><h2>Buat Kelompok</h2><div class="f">${inp('gn0','Nama kelompok')}</div>${lain.map(m=>`<label style="display:block"><input type="checkbox" data-gm="${m.id}"> ${E(m.name)} (${E(un(m.unit))})</label>`).join('')||kosong('Belum ada mahasiswa aktif lain.')}<p>${btn('grBuat','Buat grup','','p')}</p></div><div class="f">${l.map(x=>btn('grBuka',E(x.nama),x.id,x==g?'p':'')).join('')}</div>`;
+ if(!g)return h+`<div class="c">${kosong('Anda belum tergabung dalam kelompok.')}</div>`;
+ const calon=lain.filter(m=>!g.anggota.includes(m.id));
+ return h+`<div class="g"><div class="c"><h2>Diskusi: ${E(g.nama)}</h2>${g.pesan.map(p=>`<div class="r"><b>${nm(p.by)}</b> <small>${dt(p.ts)}</small><br>${E(p.text)}</div>`).join('')||kosong('Belum ada pesan.')}<div class="f">${inp('gp0','Tulis pesan')}${btn('grKirim','Kirim',g.id,'p')}</div></div><div class="c"><h2>Anggota (${g.anggota.length})</h2>${g.anggota.map(i=>`<div class="r">${nm(i)}</div>`).join('')}${calon.length?`<div class="f"><select id="ga0">${opts(calon.map(m=>[m.id,m.name]),'')}</select>${btn('grTambah','Tambah',g.id)}</div>`:''}<p>${btn('grKeluar','Keluar dari grup',g.id)}</p></div></div>`}
+Object.assign(A,{
+ tpl:x=>{const p=prodiAktif();if(!p)return;const data=[KOLOM,...Array.from({length:lamaSmt(p)},(_,i)=>['CTH'+(i+1)+'01','Contoh Mata Kuliah '+(i+1),3,i+1,'Menjelaskan konsep | Menerapkan pada kasus','1,2'])],file='template-kurikulum-S'+jenjang(p)+'.'+x;
+  if(x=='csv'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+data.map(r=>r.map(v=>`"${v}"`).join(',')).join('\r\n')],{type:'text/csv'}));a.download=file;a.click();return}
+  if(!window.XLSX)return msg='Pustaka Excel belum termuat. Gunakan template CSV.';const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),'Kurikulum');XLSX.writeFile(wb,file)},
+ imp:()=>{const p=prodiAktif(),f=$('fimp')?.files[0];if(!p||!f)return msg='Pilih file Excel atau CSV dulu.';impor(f,p)},
+ grBuat:()=>{const u=me(),nama=V('gn0');if(u.role!='mhs'||!nama)return msg='Isi nama kelompok.';const g={id:'g'+Date.now(),nama,anggota:[u.id,...[...document.querySelectorAll('[data-gm]:checked')].map(e=>e.dataset.gm)],pesan:[]};(S.grup=S.grup||[]).push(g);UI.grup=g.id;log('Buat kelompok: '+nama)},
+ grBuka:i=>{UI.grup=i},
+ grKirim:i=>{const g=grupKu(i),t=V('gp0');if(g&&t)g.pesan.push({by:S.uid,text:t,ts:now()})},
+ grTambah:i=>{const g=grupKu(i),m=V('ga0');if(g&&mhsAktif().some(x=>x.id==m)&&!g.anggota.includes(m))g.anggota.push(m)},
+ grKeluar:i=>{const g=grupKu(i);if(g)g.anggota=g.anggota.filter(x=>x!=S.uid)}
+});
+const lmsLama=lmsView;lmsView=()=>{if(tabOf('lms','ALL')=='grup'){if(me().role=='mhs')return title('Kelompok Belajar')+tabs('lms',[['ALL','Mata Kuliah'],['grup','Kelompok']],'grup')+grupView();delete S.tab.lms}return lmsLama()};
+/* QR validasi simulasi: berisi ringkasan dokumen, bukan tanda tangan digital tersertifikasi */
+function qr(m){try{const d=document.createElement('div');new QRCode(d,{text:['SATUKAMPUS (SIMULASI)',m.meta[0][1],m.sign[1],m.draft?'DRAF, BELUM SAH':m.ok||'Belum disetujui'].join(' | ').slice(0,150),width:240,height:240,correctLevel:QRCode.CorrectLevel.M});return d.querySelector('canvas').toDataURL('image/png')}catch(e){return ''}}
+/* === TAHAP 3: KRS per semester dan kelayakan tawaran === */
+// Semester aktif mahasiswa: mengikuti semester simulasi, dibatasi lama jenjang
+const smtAktif=u=>u.smt||Math.min(lamaSmt(u.unit),1+(S.sem||0));
+function daftarKrs(u){const mk=S.mk.filter(c=>c.prodi==u.unit),n=Math.max(lamaSmt(u.unit),...mk.map(c=>+c.sem||1)),pilih=UI.smtKrs??smtAktif(u);
+ return `<div class="f"><label>Semester <select id="krsSmt">${opts([...Array.from({length:n},(_,i)=>[i+1,'Semester '+(i+1)+(i+1==smtAktif(u)?' (aktif)':'')]),[0,'Semua semester']],pilih)}</select></label></div><small>Pilihan di semester lain tetap tersimpan dan ikut dihitung dalam total SKS.</small>${Array.from({length:n},(_,i)=>{const l=mk.filter(c=>c.sem==i+1);return `<div data-smt="${i+1}"${pilih&&pilih!=i+1?' hidden':''}><h2>Semester ${i+1}</h2>${l.map(c=>`<div class="r"><label><input type="checkbox" data-mk="${c.id}"> ${E(c.code+' '+c.name)} (${c.sks} SKS)</label></div>`).join('')||`<p>${kosong('Belum ada mata kuliah.')}</p>`}</div>`}).join('')}`}
+document.addEventListener('change',e=>{if(e.target.id!='krsSmt')return;UI.smtKrs=+e.target.value;document.querySelectorAll('[data-smt]').forEach(d=>d.hidden=UI.smtKrs>0&&d.dataset.smt!=UI.smtKrs)});
+// IPK dari nilai yang sudah disahkan (skala contoh); null jika belum ada
+function ipk(i){const l=rec(i).mk.map(course).filter(c=>c&&sub(c.id,i).final),sks=l.reduce((a,c)=>a+c.sks,0),b=v=>v>=85?4:v>=75?3.5:v>=70?3:v>=60?2.5:v>=50?2:v>=40?1:0;return sks?l.reduce((a,c)=>a+b(sub(c.id,i).final.v)*c.sks,0)/sks:null}
+// Kriteria beasiswa: KSM terbit; Prestasi IPK >= 3,00; Eksternal IPK >= 2,75
+const beasiswaKu=i=>rec(i).st!='ksm'?[]:['Prestasi','Bantuan ekonomi','Eksternal'].filter(p=>p=='Bantuan ekonomi'||(ipk(i)??0)>=(p=='Prestasi'?3:2.75));
+// Kriteria hibah: Dosen belum pensiun dan BKD terpenuhi; Penelitian minimal Asisten Ahli
+function hibahKu(u){up5(u);if(u.role!='dosen'||retired(u)||!u.bkd)return [];return [...(u.jja>=1?[['1','Penelitian']]:[]),['2','Pengabdian']]}
+/* Studi kasus simulasi, urutannya sama dengan M: latar~dampak~pihak terkait~target (hari) */
+const KASUS={
+Sekprodi:['Dua mata kuliah wajib angkatan sama dijadwalkan Selasa 08.00~42 mahasiswa tidak bisa mengambil keduanya~Dosen pengampu, Tenaga Kependidikan akademik~3','Bukti rapat dan RPS tersebar di laptop pribadi~Butir penilaian akreditasi terancam kosong~Kaprodi, dosen, sekretariat fakultas~14','Seperempat mahasiswa belum KRS menjelang penutupan~Kelas bisa batal dan masa studi mundur~Dosen wali, Keuangan~5','Nilai empat kelas belum masuk H+7~KHS dan pengajuan beasiswa tertunda~Dosen pengampu, Kaprodi~3','AC dan proyektor ruang praktikum rusak dua minggu~Praktikum dipindah mendadak~Div. Aset & Fasilitas, laboran~7'],
+Kaprodi:['Survei mitra menilai lulusan kurang terampil analitik data~Daya saing lulusan menurun~Alumni, mitra industri, tim kurikulum~60','Kelulusan tepat waktu turun dari 68% ke 51%~Rasio dosen dan akreditasi terdampak~Pembimbing TA, Sekprodi~30','Hanya 46% lulusan bekerja dalam enam bulan~Reputasi prodi dan minat pendaftar turun~Pusat karier, mitra, alumni~45','Lima dosen mengajar di atas 16 SKS~Mutu kelas dan riset menurun~Kepala Departemen, Wakil Dekan 2~21','Auditor menemukan RPS belum diperbarui~Temuan bisa naik menjadi mayor~Dosen, SPM, Dekan~14'],
+'Kepala Departemen Ilmu':['Tiga mata kuliah lintas prodi memuat materi sama~SKS terbuang dan dosen berebut topik~Kaprodi, ketua kelompok riset~30','Empat dosen senior pensiun dalam lima tahun~Kekosongan keahlian inti~Wakil Dekan 2, SDM~60','Nilai rata-rata kelas paralel berbeda jauh~Keluhan keadilan penilaian~Dosen pengampu, Kaprodi~21','Riset dosen tidak saling terkait~Hibah besar sulit diraih~Ketua kelompok riset, dosen~45','Dua dosen berebut mata kuliah yang sama~Jadwal semester tertahan~Kedua dosen, Kaprodi~7'],
+'Ketua Kelompok Riset':['Baru dua dari sepuluh target artikel terbit~Skor riset fakultas turun~Anggota kelompok, LPPM~90','Banyak proposal TA mengulang topik lama~Kebaruan riset lemah~Pembimbing, Kaprodi~30','Hibah kompetitif ditutup dua minggu lagi~Peluang dana setahun hilang~Anggota, mitra, Keuangan~14','Mahasiswa menunggu bimbingan lebih dari sebulan~Sidang tertunda~Pembimbing, Kaprodi~7','Pemeriksa menandai kemiripan 48% pada draf~Risiko sanksi etik dan penarikan artikel~Penulis, komite etik~7'],
+'Wakil Dekan':['Serapan baru 38% pada pertengahan tahun~Program tertunda dan pagu terancam dipangkas~Kepala divisi, Kaprodi, Keuangan~30','Komputer lab banyak gagal saat praktikum~Praktikum dan ujian terganggu~Laboran, Div. Aset~14','Usulan dana organisasi melebihi pagu dua kali~Kegiatan mahasiswa bisa terhenti~Ketua organisasi, Div. Kemahasiswaan~14','Antrean surat mencapai lima hari kerja~Beasiswa dan magang mahasiswa terhambat~Div. Akademik, Kaprodi~21','Target layanan tidak tercapai tiga bulan~Keluhan sivitas meningkat~Kepala divisi, SDM~45'],
+Dekan:['Visitasi akreditasi tinggal enam bulan~Peringkat menentukan penerimaan mahasiswa~Kaprodi, SPM, Wakil Dekan~180','Pagu dipotong 15% di tengah tahun~Riset dan layanan terancam berhenti~Wakil Dekan 2, Kepala Departemen~14','Mahasiswa melapor dirundung dalam kegiatan resmi~Keselamatan pelapor dan nama fakultas~Satgas kampus, Wakil Dekan 1~3','Perusahaan menawarkan riset bersama dua tahun~Dana dan hak kekayaan intelektual dipertaruhkan~Bagian kerja sama, ketua riset~21','Senat mempersoalkan indikator tanpa data dasar~Rencana kerja belum bisa dijalankan~Senat Fakultas, Wakil Dekan~30'],
+Direktur:['Lebih dari separuh referensi berusia di atas sepuluh tahun~Sumber belajar tertinggal~Kaprodi, pustakawan~60','Ratusan buku terlambat kembali~Mahasiswa lain tidak kebagian~Pustakawan, organisasi mahasiswa~30','MoU berakhir bulan depan tanpa laporan capaian~Program magang bisa terputus~Mitra, bagian hukum, Dekan~21','Universitas asing mengusulkan pertukaran tahun depan~Peluang reputasi dan beban biaya~Mitra, Dekan, Keuangan~45','Jadwal ujian bertabrakan dengan libur nasional~Seluruh fakultas terdampak~Dekan, Wakil Rektor 1~7'],
+'Wakil Rektor':['Capaian mutu antar fakultas berselisih jauh~Akreditasi institusi terancam~Dekan, SPM~90','Portal mati tiga kali saat pengisian KRS~Layanan akademik lumpuh~Dit. Sistem Informasi, vendor~30','Data hanya mencakup 30% alumni~Indikator kinerja tidak dapat dibuktikan~Kaprodi, ikatan alumni~60','Sebagian besar dana dikuasai dua kelompok~Peneliti pemula tidak berkembang~LPPM, Dekan~45','Pegawai mempertanyakan selisih insentif~Kepercayaan dan retensi menurun~SDM, perwakilan pegawai~30'],
+Rektor:['Peringkat turun dua tahun berturut-turut~Minat mitra dan pendaftar melemah~Wakil Rektor, Dekan, Senat~90','Pendaftar baru turun 18%~Arus kas tahun depan terancam~WR Kemahasiswaan, Keuangan, Yayasan~30','Mahasiswa berunjuk rasa menolak kenaikan UKT~Perkuliahan dan citra terganggu~BEM, WR 4, Yayasan~7','Kampus asing menawarkan gelar ganda~Risiko mutu dan hukum~Senat, bagian hukum~60','Kewenangan anggaran diperdebatkan~Keputusan strategis tertunda~Yayasan, Senat Universitas~30'],
+'Kepala Divisi':['Ribuan surat belum diklasifikasi~Berkas penting sulit ditemukan~Arsiparis, unit pengirim~30','Antrean loket lebih dari satu jam~Keluhan mahasiswa meningkat~Petugas layanan, Wakil Dekan~14','Data pegawai berbeda di dua sistem~Salah hitung tunjangan~SDM, Sistem Informasi~14','Puluhan aset tidak berlabel~Temuan audit keuangan~Bagian Aset, laboran~45','Staf baru salah memproses berkas~Pekerjaan diulang dan terlambat~Staf, SDM~21']};
+/* === REVISI UI: popup Ganti Role, modul Agenda, warna ikon === */
+function konteks(u){const l=u.jab.map((j,i)=>({i,j:j[0],unit:j[1],tab:u.role=='tpa'&&!/^(Kepala|Sekretaris)/.test(j[0])?'Tenaga Kependidikan':'Struktural / Pimpinan'}));
+ if(u.role=='dosen')l.unshift({i:u.jab.length?-1:0,j:'Dosen',unit:u.unit,tab:'Dosen / Mengajar'});
+ if(!l.length)l.push({i:0,j:R(u.role),unit:u.unit,tab:u.role=='tpa'?'Tenaga Kependidikan':R(u.role)});return l}
+modal=u=>{const l=konteks(u),pilih=UI.pilih??S.ctx,aktif=l.find(x=>x.i==pilih)||l[0],tab=UI.tabRole||aktif.tab;
+ return `<div class="ov"><div class="c gr" role="dialog" aria-modal="true" aria-label="Ganti Role"><div class="grh"><h2>Ganti Role</h2><button data-a="modal" aria-label="Tutup">×</button></div><div class="tabs">${[...new Set(l.map(x=>x.tab))].map(t=>`<button class="${t==tab?'on':''}" data-a="tabRole" data-x="${E(t)}">${E(t)}</button>`).join('')}</div><div class="grg">${l.filter(x=>x.tab==tab).map(x=>`<button class="${x.i==pilih?'sel':''}" aria-pressed="${x.i==pilih}" data-a="pilihRole" data-x="${x.i}"><b>${x.i==pilih?'✓ ':''}${E(x.j)}</b><span>${E(un(x.unit))}</span></button>`).join('')}</div><div class="grf"><button class="p" data-a="pakaiRole">PILIH</button></div></div></div>`};
+Object.assign(A,{
+ modal:()=>{UI.modal=!UI.modal;UI.launch=false;UI.pilih=UI.tabRole=null},
+ tabRole:t=>{UI.tabRole=t},pilihRole:i=>{UI.pilih=+i},
+ pakaiRole:()=>{S.ctx=UI.pilih??S.ctx;UI.modal=false;UI.pilih=UI.tabRole=null}
+});
+document.addEventListener('keydown',e=>{if(e.key=='Escape'&&UI.modal){UI.modal=false;render()}});
+MOD.agenda=['Agenda & Follow-up','Agenda & Tindak Lanjut'];
+// Data agenda pada konteks jabatan aktif
+function dataAgenda(){const u=me(),j=jabNow(),k=j&&mkey(j[0]);if(!k||!['dosen','tpa'].includes(u.role))return null;
+ const awal=S.uid+'|'+j[0]+'|',kirim={};S.letters.filter(l=>l.agendaId?.startsWith(awal)).forEach(l=>kirim[l.agendaId]=l);
+ const surat=Object.values(kirim);return{u,j,k,surat,baru:M[k].map((c,n)=>n).filter(n=>S.done[agKunci(n)]==null),jalan:surat.filter(l=>!['ok','done'].includes(l.st))}}
+agendaCard=()=>{const d=dataAgenda();return d?kartu('Agenda & Tindak Lanjut',`<p><b>${d.baru.length+d.jalan.length}</b> agenda aktif sebagai ${E(d.j[0])}<br><small>${d.baru.length} belum ditangani, ${d.jalan.length} dipantau</small></p>${btn('go','Buka modul Agenda','agenda','p')}`):''};
+const formKirim=(x,subj,isi,aksi)=>`<div class="f"><label>Jenis naskah<br><select id="aj${x}">${opts(Object.keys(NK).filter(k=>!['SK','ST'].includes(k)||lvl(myPos())<=4).map(k=>[k,two(NK[k])]),'ND')}</select></label><label>Penerima<br><select id="at${x}">${popt(targets())}</select></label></div>${inp('as'+x,'Perihal',subj)}${area('ab'+x,isi)}${btn(aksi,'Kirim via E-Office',x,'p')}`;
+function agendaView(){const d=dataAgenda();if(!d)return title('Agenda & Tindak Lanjut')+`<div class="c">${kosong('Agenda muncul untuk pemegang jabatan. Gunakan Ganti Role untuk memilih jabatan.')}</div>`;
+ S.agenda=S.agenda||{};S.sla=S.sla||{};const {u,j,k}=d;
+ return title('Agenda & Tindak Lanjut',`<small>${E(j[0])}, ${E(un(j[1]))} · energi ${u.en}/100</small>`)+`<small>Studi kasus simulasi.</small><div class="g">${d.baru.map(n=>{const [p,q,...o]=M[k][n].split('|'),[latar,dampak,pihak,hari]=KASUS[k][n].split('~'),key=agKunci(n)+'|'+S.sem,a=S.agenda[key],sla=S.sla[key]||(S.sla[key]=Date.now()+hari*864e5);
+  return `<div class="c"><h2>${E(q)}</h2><span class="b ${Date.now()>sla?'no':'pending'}">Target ${hari} hari, ${dt(sla)}</span> <small>${L(...PIL[p])}</small><p><b>Latar belakang:</b> ${E(latar)}.<br><b>Dampak/urgensi:</b> ${E(dampak)}.<br><b>Pihak terkait:</b> ${E(pihak)}.</p>${a?`<p>Arah kebijakan: <b>${E(o[a.c])}</b></p>${formKirim(n,q,a.note,'agKirim')}`:`<label>Arah kebijakan<br><select id="ac${n}">${opts([0,1,2].map(x=>(x+n)%3).map(x=>[x,o[x]]),'')}</select></label><p>Pertimbangan (minimal 20 kata)</p>${area('ag'+n,'')}${btn('agPilih','Simpan arah kebijakan',n,'p')}`}</div>`}).join('')}</div>
+ <div class="c"><h2>Pelacakan tindak lanjut</h2>${d.surat.map(l=>{const i=S.letters.indexOf(l),ok=['ok','done'].includes(l.st),tolak=l.st=='no';return `<div class="r">${sc(l.st)} <b>${E(l.subj)}</b><br><small>${two(NK[l.k])} ${E(l.no)} → ${nm(l.to.u)} (${E(l.to.jab)})</small>${stepper([['Arah dipilih','Policy set',j[0]],['Naskah terkirim','Sent',j[0]],['Ditindaklanjuti','Follow-up',user(l.to.u)?.name||'-'],['Selesai','Done','-']],ok?4:2,tolak)}${tolak?formKirim('u'+i,l.subj,l.body,'agUlang'):''}${trail(l.hist)}</div>`}).join('')||kosong('Belum ada naskah yang dikirim.')}</div>`}
+// Buat dan kirim naskah agenda; mengembalikan null jika isian belum lengkap
+function kirimAgenda(x,agendaId){const jenis=V('aj'+x),t=targets().find(p=>pk(p)==V('at'+x)),subj=V('as'+x),body=V('ab'+x),m=myPos();if(!NK[jenis]||!t||!subj||!body){msg='Lengkapi jenis naskah, penerima, perihal, dan isi.';return null}
+ const l={no:no(jenis,m.unit),k:jenis,subj,body,att:'',from:m,to:{u:t.u,jab:t.jab,unit:t.unit},st:'draft',hist:[],agendaId};S.letters.push(l);move(l,'sent');return l}
+Object.assign(A,{agUlang:x=>{const lama=S.letters[x.slice(1)];if(lama?.st=='no'&&lama.agendaId?.startsWith(S.uid+'|'))kirimAgenda(x,lama.agendaId)}});
+const isiAgenda=content;content=u=>view=='agenda'&&u.role!='ortu'?agendaView():isiAgenda(u);
+// Warna ikon per modul pada popup Aplikasi
+const WARNA={siakad:'#991B1B',lms:'#B91C1C','office:in':'#1F2937','office:svc':'#DC2626',career:'#7F1D1D',agenda:'#111827',suara:'#4B5563',dawai:'#374151',ppm:'#6B7280',mhsw:'#B91C1C',akad:'#7F1D1D',struct:'#111827',acc:'#4B5563',audit:'#991B1B'};
+/* === TAMPILAN KELAS LMS: tempel tepat di atas baris S=load();render(); === */
+document.head.insertAdjacentHTML('beforeend',`<style>
+.kh h1{margin:8px 0}.km{display:flex;flex-wrap:wrap;gap:14px;color:var(--mut)}.dsn{display:flex;gap:10px;align-items:center;margin-top:12px}.dsn .av{display:grid;place-items:center}
+.ss{display:flex;gap:8px;overflow-x:auto;padding-bottom:8px;margin-bottom:12px;position:relative}.ss button{flex:none;min-width:82px}.ss .on{background:#B91C1C;border-color:#B91C1C;color:#fff;font-weight:700}.ss i{display:inline-block;width:6px;height:6px;border-radius:50%;background:currentColor;margin-left:6px}
+.kl{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;align-items:start}.td{background:#991B1B;color:#fff;border-color:#991B1B}.td button{display:flex;justify-content:space-between;gap:8px;width:100%;margin-top:8px;background:#B91C1C;border-color:#ffffff66;color:#fff;text-align:left}.td .b{border-color:#fff}
+@media(max-width:760px){.kl{grid-template-columns:minmax(0,1fr)}}</style>`);
+const TAB_KELAS=[['sesi','Sesi'],['silabus','Silabus'],['forum','Forum'],['tugas','Tugas & Kuis'],['nilai','Nilai (Gradebook)'],['peserta','Peserta'],['presensi','Presensi']];
+const tanda=(c,t)=>`<span class="b ${c}">${t}</span>`;
+const anggotaKelas=c=>c&&(c.dosen==S.uid||enrolled(c).includes(me()));
+const hadirSesi=(c,n)=>(S.att||{})[c.id]?.h[n]?.[S.uid];
+const presensiBuka=c=>{const a=(S.att||{})[c.id];return a&&Date.now()<a.exp?a:null};
+// Status tugas seorang mahasiswa pada satu sesi
+function statusTugas(c,n){const a=sub(c.id,S.uid).a[n];return a?tanda('ok','Selesai'):new Date(c.ses[n].due+'T23:59:59')<new Date()?tanda('no','Tenggat lewat'):tanda('pending','Belum')}
+const terkumpul=(c,n)=>`${enrolled(c).filter(m=>sub(c.id,m.id).a[n]).length}/${enrolled(c).length} terkumpul`;
+// Kartu satu tugas atau kuis: form kumpul (Mahasiswa) atau tombol nilai (Dosen)
+function kartuTugas(c,n,teach){const s=c.ses[n],k=c.id+'_'+n,a=!teach&&sub(c.id,S.uid).a[n];
+ return `<div class="r"><b>Sesi ${n}: ${E(s.t)}</b> ${s.q?tanda('pending','Kuis'):''} ${teach?'':statusTugas(c,n)}<br><small>Tenggat ${E(s.due)}</small>${teach?`<p>${terkumpul(c,n)} ${btn('kTab','Beri nilai','nilai')}</p>`:a?`<p>Dikumpulkan ${dt(a.ts)}: ${E(a.text)}<br>Nilai: <b>${a.score??'belum dinilai'}</b></p>`:new Date(s.due+'T23:59:59')<new Date()?'':s.q?kuis(k,s):`<div class="f">${inp('j'+k,'Jawaban atau tautan')}${btn('send','Kumpulkan',k,'p')}</div>`}</div>`}
+function tabSesi(c,teach){const n=UI.ks||1,s=c.ses[n],k=c.id+'_'+n,baca=(S.baca||{})[S.uid]?.[k],buka=presensiBuka(c),d=S.draft?.[c.id],a=(S.att||{})[c.id];
+ const item=(aksi,x,label,st)=>`<button data-a="${aksi}" data-x="${x}"><span>${label}</span>${st}</button>`;
+ const presensi=teach?tanda('pending',Object.keys(a?.h[n]||{}).length+' hadir'):hadirSesi(c,n)?tanda('ok','Selesai'):a?.dibuka?.[n]&&!(buka&&buka.n==n)?tanda('no','Tenggat lewat'):tanda('pending','Belum');
+ return `<div class="ss" aria-label="Daftar sesi">${Object.entries(c.ses).map(([i,x])=>`<button class="${i==n?'on':''}" data-a="kSesi" data-x="${i}" aria-pressed="${i==n}">Sesi ${i}${x.t?'<i title="Ada tugas atau kuis"></i>':''}</button>`).join('')}</div>
+ <div class="kl"><div><div class="c"><h2>Sesi ${n}${s.t?': '+E(s.t):''}</h2><p><b>Capaian Pembelajaran (CLO${s.clo+1})</b><br>${E(c.clo[s.clo]||'-')}</p>${materiSesi(s)}<p><b>${s.t?'Tenggat':'Jadwal'}</b>: ${E(s.due)}</p>
+ ${teach?editSesi(c,n):''}</div>
+ ${teach?`<div class="c"><h2>Course AI Assistant (simulasi)</h2><div class="f">${[['clo','CLO'],['syl','Silabus'],['q','Soal'],['ev','Evaluasi']].map(([x,l])=>btn('ai','Draf '+l,c.id+'_'+x)).join('')}</div>${d?`${area('ad'+c.id,d.text)}<small>Draf templat, periksa dulu. CLO mengganti CLO, silabus mengisi 16 materi, soal menjadi tugas Sesi 4.</small>${d.k!='ev'?btn('use','Terapkan',c.id):''}`:''}</div>`:''}</div>
+ <div class="c td"><h2>Aktivitas Sesi Ini</h2>${item('kTab','presensi','Presensi',presensi)}${teach?item('kTab','silabus','Materi',tanda('ok','Tersedia')):item('kBaca',k,baca?'Materi':'Materi (tandai dibaca)',baca?tanda('ok','Selesai'):tanda('pending','Belum'))}${s.t?item('kTab','tugas',(s.q?'Kuis: ':'Tugas: ')+E(s.t),teach?tanda('pending',terkumpul(c,n)):statusTugas(c,n)):'<p>Tidak ada tugas atau kuis.</p>'}</div></div>`}
+const tabSilabus=(c,teach)=>`<div class="c"><h2>Capaian Pembelajaran</h2>${c.clo.map((x,i)=>`<div class="r"><b>CLO${i+1}</b> ${E(x)}</div>`).join('')}<p><b>Bobot</b>: Tugas ${c.w[0]}%, UTS ${c.w[1]}%, UAS ${c.w[2]}%</p><table><tr><th>Sesi</th><th>Materi</th><th>CLO</th><th>Tugas/Kuis</th></tr>${Object.entries(c.ses).map(([n,s])=>`<tr><td>${n}</td><td>${E(s.m)}</td><td>${s.clo+1}</td><td>${E(s.t||'-')}</td></tr>`).join('')}</table>${teach?`<details data-k="e${c.id}"><summary>Edit mata kuliah</summary>${courseForm(c)}</details>`:''}</div>`;
+const tabForum=c=>{const l=(S.forum||{})[c.id]||[];return `<div class="c"><h2>Topik Baru</h2><div class="f">${inp('fj','Judul topik')}</div>${area('fi','')}${btn('ftBaru','Buat topik',c.id,'p')}</div>${l.map((t,i)=>`<div class="c"><h2>${E(t.judul)}</h2><small>${nm(t.by)}, ${dt(t.ts)}</small><p>${E(t.isi)}</p>${t.kom.map(x=>`<div class="r">${E(x.text)}<br><small>${nm(x.by)}, ${dt(x.ts)}</small></div>`).join('')}<div class="f">${inp('fk'+i,'Tulis komentar')}${btn('ftKom','Kirim',c.id+'_'+i)}</div></div>`).join('')||'<div class="c">Belum ada topik diskusi.</div>'}`};
+function tabNilai(c,teach){const list=teach?enrolled(c):[me()],biasa=tasks(c).filter(n=>n!=8&&n!=16);
+ return (teach?alatNilai(c):'')+`<div class="c"><h2>Gradebook</h2><table><tr><th>Mahasiswa</th><th>Tugas (${c.w[0]}%)</th><th>UTS (${c.w[1]}%)</th><th>UAS (${c.w[2]}%)</th><th>Otomatis</th><th>Akhir</th></tr>${list.map(m=>{const x=sub(c.id,m.id),v=n=>x.a[n]?.score;return `<tr><td>${E(m.name)}</td><td>${biasa.length?Math.round(biasa.reduce((t,n)=>t+(+v(n)||0),0)/biasa.length):'-'}</td><td>${v(8)??'-'}</td><td>${v(16)??'-'}</td><td>${score(c,m.id)}</td><td>${x.final?`<b>${x.final.v}</b><br><small>${E(x.final.note)}</small>`:'Belum disahkan'}</td></tr>`}).join('')}</table>
+ ${teach?list.filter(m=>!sub(c.id,m.id).final).map(m=>{const x=sub(c.id,m.id),k=c.id+'_'+m.id;return `<div class="r"><b>${E(m.name)}</b>${tasks(c).map(n=>`<div class="f"><small>Sesi ${n}, ${E(c.ses[n].t)}: ${E(x.a[n]?.text||'belum kumpul')}</small>${inp('n'+k+'_'+n,'0-100',x.a[n]?.score??'')}</div>`).join('')}<div class="f">${btn('grade','Simpan nilai',k)}${inp('fv'+k,'Koreksi nilai akhir')}${inp('fn'+k,'Catatan')}${btn('final','Sahkan nilai',k,'p')}</div></div>`}).join(''):''}</div>`}
+const tabPeserta=c=>`<div class="c"><h2>Peserta (${enrolled(c).length})</h2><table><tr><th>Nama</th><th>NIM</th><th>Program Studi</th></tr>${enrolled(c).map(m=>`<tr><td>${E(m.name)}</td><td>${E(m.idn)}</td><td>${E(un(m.unit))}</td></tr>`).join('')}</table></div>`;
+function tabPresensi(c,teach){const a=(S.att||{})[c.id],buka=presensiBuka(c),sesi=Object.keys(c.ses),ikut=sesi.filter(n=>hadirSesi(c,n)).length,dibuka=sesi.filter(n=>a?.dibuka?.[n]||a?.h[n]).length;
+ let h=`<div class="c"><h2>Smart Attendance</h2><p>Total sesi: <b>${sesi.length}</b> · Presensi dibuka: <b>${dibuka}</b>${teach?'':` · Hadir: <b>${ikut}</b>`}</p>`;
+ if(teach)h+=`<div class="f"><select id="an${c.id}">${opts(sesi.map(n=>[n,'Sesi '+n]),UI.ks||1)}</select>${btn('absenBuka','Buka presensi 15 menit',c.id,'p')}</div>${buka?`<p>Kode QR (simulasi) Sesi ${buka.n}: <b>${buka.kode}</b></p>`:''}<table><tr><th>Sesi</th><th>Jumlah hadir</th></tr>${sesi.filter(n=>a?.h[n]).map(n=>`<tr><td>${n}</td><td>${Object.keys(a.h[n]).length}</td></tr>`).join('')}</table>`;
+ else h+=!buka?'<p>Presensi belum dibuka oleh dosen.</p>':hadirSesi(c,buka.n)?`<p>${tanda('ok','Presensi Sesi '+buka.n+' tercatat')}</p>`:`<p>Presensi Sesi ${buka.n} sedang dibuka.</p><div class="f">${inp('ak'+c.id,'Kode dari QR')}${btn('absen','Hadir via QR',c.id+'_qr','p')}${btn('absen','Hadir via Wi-Fi kampus (simulasi)',c.id+'_wifi')}</div>`;
+ return h+'</div>'}
+card=(c,teach)=>{const tab=UI.kt||'sesi',d=user(c.dosen),meta=[['doc','Kode '+E(c.code)],['check',c.sks+' SKS'],['book','Kelas '+E(c.type||'LEC')],['cal','Semester '+c.sem]];
+ return `<div class="c kh">${btn('open','← Kembali ke daftar','')}<h1>${E(c.name)}</h1><div class="km">${meta.map(([i,t])=>`<span>${ic(i)} ${t}</span>`).join('')}</div><div class="dsn"><span class="av" aria-hidden="true">${E(d?.name[0]||'?')}</span><span><small>Dosen Pengampu (Primary Instructor)</small><br><b>${nm(c.dosen)}</b> · ${E(d?.idn||'-')}</span></div></div>
+ <div class="tabs">${TAB_KELAS.map(([k,l])=>`<button class="${k==tab?'on':''}" data-a="kTab" data-x="${k}">${l}</button>`).join('')}</div>`+(tab=='tugas'?`<div class="c"><h2>Tugas & Kuis</h2>${tasks(c).map(n=>kartuTugas(c,n,teach)).join('')||'Belum ada tugas.'}</div>`:({silabus:tabSilabus,forum:tabForum,nilai:tabNilai,peserta:tabPeserta,presensi:tabPresensi}[tab]||tabSesi)(c,teach))};
+const lmsDaftar=lmsView;lmsView=()=>{const c=tabOf('lms','ALL')!='grup'&&myCourses(me()).find(x=>x.id==UI.open);return c?card(c,me().role=='dosen'):lmsDaftar()};
+const bukaKelas=A.open,keNotif=A.nt,bukaPresensi=A.absenBuka;
+Object.assign(A,{
+ open:x=>{bukaKelas(x);UI.kt='sesi';UI.ks=null},kTab:t=>{UI.kt=t},kSesi:n=>{UI.ks=+n},
+ // Notifikasi dan Timeline diarahkan ke tab yang tepat
+ nt:x=>{const it=queue()[x];keNotif(x);if(it?.sel.includes('"send"'))UI.kt='tugas';if(it?.sel.includes('"grade"'))UI.kt='nilai'},
+ tl:x=>{A.go('lms');UI.open=x;UI.kt='tugas'},
+ kBaca:k=>{S.baca=S.baca||{};(S.baca[S.uid]=S.baca[S.uid]||{})[k]=now()},
+ absenBuka:i=>{bukaPresensi(i);const a=(S.att||{})[i];if(a&&course(i).dosen==S.uid)(a.dibuka=a.dibuka||{})[a.n]=1},
+ ftBaru:i=>{const c=course(i),judul=V('fj'),isi=V('fi');if(!anggotaKelas(c))return;if(!judul||!isi)return msg='Isi judul dan isi topik.';S.forum=S.forum||{};(S.forum[i]=S.forum[i]||[]).unshift({judul,isi,by:S.uid,ts:now(),kom:[]});log('Forum '+c.code+': '+judul)},
+ ftKom:x=>{const[i,n]=x.split('_'),t=(S.forum||{})[i]?.[n],isi=V('fk'+n);if(t&&isi&&anggotaKelas(course(i)))t.kom.push({by:S.uid,text:isi,ts:now()})}
+});
+// Jaga sesi aktif tetap terlihat pada strip sesi
+const renderKelas=render;render=()=>{renderKelas();const b=document.querySelector('.ss .on');if(b)b.parentElement.scrollLeft=b.offsetLeft-b.parentElement.offsetWidth/2+b.offsetWidth/2};
+/* === PENGELOLAAN MATA KULIAH: materi per sesi, kuis PG/Essay, impor nilai === */
+const KOLOM_KUIS=['Tipe (PG/Essay)','Pertanyaan','Opsi A','Opsi B','Opsi C','Opsi D','Kunci (A/B/C/D)'],HURUF=['A','B','C','D'];
+const urlAman=u=>/^https?:\/\//i.test(u||'');
+const tombolUnggah=(attr,aksi,x,label)=>`<div class="f"><input type="file" ${attr} accept=".xlsx,.xls,.csv" aria-label="${label}">${btn(aksi,label,x,'p')}</div>`;
+// Tampilan materi untuk Mahasiswa dan Dosen
+const materiSesi=s=>`<p><b>${E(s.judul||'Sub-Topik / Materi')}</b></p><p style="white-space:pre-wrap">${E(s.m)}</p>${urlAman(s.link)?`<p><a href="${E(s.link)}" target="_blank" rel="noopener">Buka tautan materi</a></p>`:''}${s.file?(s.file.data?.startsWith('data:')?`<p><a href="${E(s.file.data)}" download="${E(s.file.nama)}">Unduh lampiran: ${E(s.file.nama)}</a></p>`:`<p><small>Lampiran: ${E(s.file.nama)} (hanya nama yang disimpan)</small></p>`):''}`;
+function formSoal(id,x){const pg=!x?.essay;return `<div class="f"><select id="qt${id}" aria-label="Tipe soal">${opts([['PG','Pilihan Ganda'],['ES','Essay']],pg?'PG':'ES')}</select></div>${area('qq'+id,x?.q||'')}<div class="f">${HURUF.map((h,j)=>inp('qo'+id+'_'+j,'Opsi '+h,x?.o?.[j]||'')).join('')}<label>Kunci <select id="qk${id}">${opts(HURUF.map((h,j)=>[j,h]),x?.k||0)}</select></label></div><small>Opsi dan kunci hanya dipakai untuk Pilihan Ganda.</small>`}
+function editSesi(c,n){const s=c.ses[n],k=c.id+'_'+n;return `<details data-k="es${k}"><summary>Edit materi, tugas & tenggat</summary><div class="f">${inp('jm'+k,'Judul materi',s.judul)}</div>${area('m'+k,s.m)}<div class="f">${inp('ln'+k,'Tautan (https://...)',s.link)}<label>Lampiran (maks. 200 KB disimpan utuh)<br><input type="file" data-lamp="${k}"></label>${s.file?btn('lampHapus','Hapus lampiran',k):''}</div><div class="f">${inp('t'+k,'Tugas (kosongkan jika tidak ada)',s.t)}<input type="date" id="d${k}" aria-label="Tenggat" value="${E(s.due)}"><select id="o${k}">${opts(c.clo.map((x,i)=>[i,'CLO'+(i+1)]),s.clo)}</select>${btn('saveSes','Simpan sesi',k,'p')}</div></details>
+ <details data-k="kz${k}"><summary>Soal kuis sesi ini (${s.q?.length||0})</summary>${(s.q||[]).map((x,i)=>`<div class="r"><b>Soal ${i+1}</b>${formSoal(k+'_'+i,x)}<div class="f">${btn('qSimpan','Simpan soal',k+'_'+i)}${btn('qHapus','Hapus',k+'_'+i)}</div></div>`).join('')}<div class="r"><b>Soal baru</b>${formSoal(k+'_baru')}${btn('qSimpan','Tambah soal',k+'_baru','p')}</div><div class="r"><div class="f">${btn('tplKuis','Download Template Kuis (Excel)',k+'_xlsx')}${btn('tplKuis','Download Template Kuis (CSV)',k+'_csv')}</div><small>Unggahan akan mengganti seluruh soal sesi ini.</small>${tombolUnggah(`data-kuis="${k}"`,'impKuis',k,'Upload & Generate Kuis')}</div></details>`}
+// Kuis campuran: PG berupa pilihan, Essay berupa jawaban teks
+kuis=(k,s)=>s.q.map((x,i)=>`<p>${i+1}. ${E(x.q)}${x.essay?` <small>(Essay)</small><br>${area('es'+k+'_'+i,'')}`:'<br>'+x.o.map((o,j)=>`<label><input type="radio" name="q${k}_${i}" value="${j}"> ${E(o)}</label>`).join('<br>')}</p>`).join('')+btn('send','Kumpulkan kuis',k,'p');
+const kirimTugas=A.send;
+// Ambil sesi milik dosen; soal terkunci jika sudah ada jawaban
+function sesiKu(k){const [i,n]=k.split('_'),c=mine(i);return c&&{c,i,n,s:c.ses[n]}}
+const terkunci=(i,n)=>Object.entries(S.subs).some(([k,v])=>k.startsWith(i+'|')&&v.a[n]);
+const pakaiSoal=(x,q)=>{if(q.length){x.s.q=q;x.s.t=x.s.t||'Kuis Sesi '+x.n}else delete x.s.q};
+function unduhTabel(data,nama,ext){const bersih=data.map(r=>r.map(v=>typeof v=='string'&&/^[=+@-]/.test(v)?"'"+v:v));
+ if(ext=='csv'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+bersih.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n')],{type:'text/csv'}));a.download=nama+'.csv';a.click();return}
+ if(!window.XLSX)return msg='Pustaka Excel belum termuat. Gunakan CSV.';const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(bersih),'Data');XLSX.writeFile(wb,nama+'.xlsx')}
+async function bacaTabel(f){const wb=/\.csv$/i.test(f.name)?XLSX.read((await f.text()).replace(/^\uFEFF/,''),{type:'string',raw:true}):XLSX.read(await f.arrayBuffer());return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:''})}
+async function imporKuis(f,k){try{const x=sesiKu(k),rows=await bacaTabel(f),salah=[];if(!x)return;
+ if(terkunci(x.i,x.n))msg='Soal tidak bisa diubah karena sudah ada jawaban.';
+ else if(!rows.length||!KOLOM_KUIS.every(h=>h in rows[0]))msg='Kolom tidak sesuai template: '+KOLOM_KUIS.join(', ');
+ else{const q=rows.map((r,i)=>{const [t,tanya,a,b,c,d,kunci]=KOLOM_KUIS.map(h=>String(r[h]).trim()),o=[a,b,c,d].filter(Boolean),benar=[a,b,c,d][HURUF.indexOf(kunci.toUpperCase())];
+   if(tanya&&/^essay$/i.test(t))return{essay:1,q:tanya};if(tanya&&/^pg$/i.test(t)&&o.length>1&&benar)return{q:tanya,o,k:o.indexOf(benar)};salah.push(i+2)});
+  if(salah.length)msg='Kuis tidak dibuat. Periksa baris: '+salah.join(', ')+'.';else{pakaiSoal(x,q);log(`Impor kuis ${x.c.code} sesi ${x.n}: ${q.length} soal`);msg=q.length+' soal berhasil dibuat.'}}
+ }catch(e){msg='File tidak dapat dibaca. Periksa format dan koneksi internet.'}save();render()}
+const kolomNilai=c=>[...new Set([...tasks(c).map(Number),8,16])].sort((a,b)=>a-b);
+const alatNilai=c=>`<div class="c"><h2>Impor Nilai</h2><div class="f">${btn('tplNilai','Download Template Nilai (Excel)',c.id+'_xlsx')}${btn('tplNilai','Download Template Nilai (CSV)',c.id+'_csv')}</div><small>Sel kosong tidak mengubah nilai. Nilai yang sudah disahkan tidak ditimpa.</small>${tombolUnggah(`data-nilai="${c.id}"`,'impNilai',c.id,'Upload & Generate Nilai')}</div>`;
+async function imporNilai(f,i){try{const c=mine(i),rows=await bacaTabel(f);if(!c)return;const kol=Object.keys(rows[0]||{}).map(h=>[h,+h.match(/^Sesi (\d+)/)?.[1]]).filter(([,n])=>kolomNilai(c).includes(n));
+ if(!kol.length||!('NIM' in rows[0]))msg='Kolom tidak sesuai template nilai.';
+ else{let ok=0;const tolak=[];rows.forEach((r,b)=>{const m=enrolled(c).find(u=>u.idn==String(r.NIM).trim()),isi=kol.map(([h,n])=>[n,String(r[h]).trim().replace(',','.')]).filter(x=>x[1]!=='');
+   if(!m||sub(i,m.id).final||!isi.every(x=>num(x[1])))return tolak.push(b+2);const a=sub(i,m.id).a;isi.forEach(([n,v])=>a[n]={text:'-',ts:now(),...a[n],score:+v});ok++});
+  log(`Impor nilai ${c.code}: ${ok} mahasiswa`);msg=`Nilai ${ok} mahasiswa diperbarui dan dihitung ulang.`+(tolak.length?` Baris dilewati: ${tolak.join(', ')}.`:'')}
+ }catch(e){msg='File tidak dapat dibaca. Periksa format dan koneksi internet.'}save();render()}
+const simpanSesi=A.saveSes,berkas=q=>document.querySelector(q)?.files[0];
+Object.assign(A,{
+ saveSes:k=>{const x=sesiKu(k);if(!x)return;const link=V('ln'+k),judul=V('jm'+k),f=berkas(`[data-lamp="${k}"]`);if(link&&!urlAman(link))return msg='Tautan harus diawali http:// atau https://';
+  simpanSesi(k);Object.assign(x.s,{judul,link});if(x.s.q&&!x.s.t)x.s.t='Kuis Sesi '+x.n;if(!f)return;x.s.file={nama:f.name};if(f.size>204800){msg='Lampiran lebih dari 200 KB: hanya nama file yang disimpan.';return}
+  const rd=new FileReader();rd.onload=()=>{x.s.file.data=rd.result;try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){delete x.s.file.data;msg='Penyimpanan penuh: hanya nama file yang disimpan.';save()}render()};rd.readAsDataURL(f)},
+ lampHapus:k=>{const x=sesiKu(k);if(x)delete x.s.file},
+ qSimpan:id=>{const [i,n,j]=id.split('_'),x=sesiKu(i+'_'+n);if(!x)return;if(terkunci(i,n))return msg='Soal tidak bisa diubah karena sudah ada jawaban.';
+  const q=V('qq'+id),o=HURUF.map((h,y)=>V('qo'+id+'_'+y)),benar=o[V('qk'+id)],isi=o.filter(Boolean);let soalBaru;
+  if(!q)return msg='Isi pertanyaan.';if(V('qt'+id)=='ES')soalBaru={essay:1,q};else{if(isi.length<2||!benar)return msg='Isi minimal 2 opsi dan pilih kunci yang terisi.';soalBaru={q,o:isi,k:isi.indexOf(benar)}}
+  const l=[...(x.s.q||[])];j=='baru'?l.push(soalBaru):l[j]=soalBaru;pakaiSoal(x,l);log(`Simpan soal ${x.c.code} sesi ${n}`)},
+ qHapus:id=>{const [i,n,j]=id.split('_'),x=sesiKu(i+'_'+n);if(!x)return;if(terkunci(i,n))return msg='Soal tidak bisa diubah karena sudah ada jawaban.';pakaiSoal(x,x.s.q.filter((_,y)=>y!=j))},
+ send:k=>{const [i,n]=k.split('_'),c=course(i),s=c?.ses[n];if(!s?.q)return kirimTugas(k);if(!enrolled(c).includes(me())||sub(i,S.uid).a[n]||new Date(s.due+'T23:59:59')<new Date())return;
+  const jawab=s.q.map((x,y)=>x.essay?V('es'+k+'_'+y):document.querySelector(`[name="q${k}_${y}"]:checked`)?.value);if(jawab.some(v=>v===''||v==null))return msg='Jawab semua soal.';
+  const pg=s.q.filter(x=>!x.essay).length,benar=s.q.filter((x,y)=>!x.essay&&x.k==jawab[y]).length,esai=s.q.map((x,y)=>x.essay?`Essay ${y+1}: ${jawab[y]}`:'').filter(Boolean);
+  sub(i,S.uid).a[n]={text:[pg?`PG benar ${benar}/${pg}`:'',...esai].filter(Boolean).join(' | '),ts:now(),...(esai.length?{}:{score:Math.round(benar/pg*100)})};log(`Kuis ${c.code} sesi ${n}: ${me().name}`)},
+ tplKuis:x=>{const [i,n,ext]=x.split('_');if(mine(i))unduhTabel([KOLOM_KUIS,['PG','Contoh: 2 + 2 = ?','3','4','5','6','B'],['Essay','Jelaskan konsep utama sesi ini.','','','','','']],'template-kuis-sesi-'+n,ext)},
+ impKuis:k=>{const f=berkas(`[data-kuis="${k}"]`);if(!f||!window.XLSX)return msg=f?'Pustaka Excel belum termuat.':'Pilih file dulu.';imporKuis(f,k)},
+ tplNilai:x=>{const [i,ext]=x.split('_'),c=mine(i);if(c)unduhTabel([['NIM','Nama Mahasiswa',...kolomNilai(c).map(n=>`Sesi ${n} - ${c.ses[n].t||(n==8?'UTS':'UAS')}`)],...enrolled(c).map(m=>[m.idn,m.name,...kolomNilai(c).map(n=>sub(i,m.id).a[n]?.score??'')])],'template-nilai-'+c.code,ext)},
+ impNilai:i=>{const f=berkas(`[data-nilai="${i}"]`);if(!f||!window.XLSX)return msg=f?'Pustaka Excel belum termuat.':'Pilih file dulu.';imporNilai(f,i)}
+});
 S=load();render();
-</script></body></html>
+</script><!-- PATCH: Materi per Sesi (LMS, Tab Sesi)
+     Tempel seluruh blok ini ke dalam satukampus-5.html, tepat di atas </body> (di LUAR <script> aplikasi). -->
+<style>
+.mtl a{color:var(--ac);font-weight:600;overflow-wrap:anywhere}
+.mtl .r p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.mth{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}.mth h2{margin:0}
+.mtf label{display:block;margin-top:10px;font-weight:600}
+.mtf input:not([type=checkbox]),.mtf select,.mtf textarea{display:block;width:100%;margin-top:4px;font-weight:400}
+</style>
+<script>
+/* === MATERI PER SESI: tambah, ubah, hapus (khusus Dosen pengampu) === */
+(()=>{
+const pasang=()=>{
+const TIPE={Materi:'Material',Slide:'Slides',Tautan:'Link',Dokumen:'Document'};
+const BATAS=204800; // lampiran sampai 200 KB disimpan sebagai base64
+const urlAman=u=>/^https?:\/\//i.test(u||'');
+const SEMENTARA=new Map(); // blob URL untuk berkas besar, hanya berlaku sampai halaman dimuat ulang
+const ukuran=b=>b<1048576?Math.max(1,Math.round(b/1024))+' KB':(b/1048576).toFixed(1)+' MB';
+const namaTipe=t=>L(t,TIPE[t]||t);
+// Hanya Dosen pengampu mata kuliah yang boleh mengelola
+function sesiMateri(k){const[i,n,id]=k.split('_'),c=me()?.role=='dosen'&&mine(i),s=c&&c.ses[n];return s?{c,n,s,id}:null}
+
+function berkasMateri(m){const f=m.file;if(!f)return '';
+  const href=f.data?.startsWith('data:')?f.data:SEMENTARA.get(m.id);
+  const info=`${E(f.nama)} (${ukuran(f.ukuran)})`;
+  return href?`<p><a href="${E(href)}" download="${E(f.nama)}">${L('Unduh','Download')}: ${info}</a></p>`
+    :`<p><small>${L('Lampiran','Attachment')}: ${info}. ${L('Isi berkas tidak tersimpan (simulasi).','File content is not stored (simulation).')}</small></p>`}
+
+function daftarMateri(c,n,teach){const l=c.ses[n].materi||[],k=c.id+'_'+n;
+  return `<div class="mtl"><div class="mth"><h2>${L('Materi Sesi','Session Materials')} (${l.length})</h2>${teach?btn('mtBuka',L('+ Tambah Materi','+ Add Material'),k,'p'):''}</div>
+  ${l.map(m=>`<div class="r"><span class="b pending">${E(namaTipe(m.tipe))}</span> <b>${E(m.judul)}</b>
+    ${m.desk?`<p>${E(m.desk)}</p>`:''}${urlAman(m.url)?`<p><a href="${E(m.url)}" target="_blank" rel="noopener">${L('Buka tautan','Open link')}</a></p>`:''}${berkasMateri(m)}
+    ${teach?`<div class="f">${btn('mtBuka',L('Ubah','Edit'),k+'_'+m.id)}${btn('mtHapus',L('Hapus','Delete'),k+'_'+m.id)}</div>`:''}</div>`).join('')
+    ||`<p><small>${L('Belum ada materi tambahan.','No additional materials yet.')}</small></p>`}</div>`}
+
+// Sisipkan daftar materi: pada Tab Sesi, atau pada daftar 16 sesi (versi aplikasi lama)
+if(typeof tabSesi=='function'&&typeof materiSesi=='function'){
+  const asli=tabSesi;
+  tabSesi=(c,teach)=>{const n=UI.ks||1,dasar=materiSesi(c.ses[n]);
+    return asli(c,teach).replace(dasar,()=>dasar+daftarMateri(c,n,teach))};
+}else{
+  const asli=card;
+  card=(c,teach)=>asli(c,teach).replace(/<details data-k="([^"]+)_(\d+)"><summary>[\s\S]*?<\/summary>/g,
+    (h,id,n)=>id==c.id&&c.ses[n]?h+daftarMateri(c,n,teach):h);
+}
+
+// Simpan ke localStorage; jika penuh, lepas base64 baru atau batalkan perubahan
+function simpanMateri(x,daftar,baru){const lama=x.s.materi;x.s.materi=daftar;
+  const tulis=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){return false}};
+  if(tulis())return true;
+  if(baru?.file?.data){delete baru.file.data;if(tulis()){msg=L('Penyimpanan penuh: hanya info berkas yang disimpan.','Storage full: only file details were saved.');return true}}
+  if(lama)x.s.materi=lama;else delete x.s.materi;return false}
+
+const baca=f=>new Promise((ok,gagal)=>{const r=new FileReader();r.onload=()=>ok(r.result);r.onerror=gagal;r.readAsDataURL(f)});
+
+function formMateri(k){const x=sesiMateri(k);if(!x)return;
+  const lama=(x.s.materi||[]).find(m=>m.id==x.id);if(x.id&&!lama)return;
+  const o=document.createElement('div');o.className='ov';
+  o.innerHTML=`<div class="c dlg mtf" role="dialog" aria-modal="true" aria-labelledby="mtjudul">
+  <div class="dh" id="mtjudul">${lama?L('Ubah Materi','Edit Material'):L('Tambah Materi','Add Material')} · ${L('Sesi','Session')} ${E(x.n)}</div>
+  <label>${L('Judul','Title')}<input id="mtj" maxlength="120" value="${E(lama?.judul)}"></label>
+  <label>${L('Tipe','Type')}<select id="mtt">${opts(Object.keys(TIPE).map(t=>[t,namaTipe(t)]),lama?.tipe||'Materi')}</select></label>
+  <label>${L('Deskripsi singkat','Short description')}<textarea id="mtd" rows="3" maxlength="500">${E(lama?.desk)}</textarea></label>
+  <label>${L('Tautan (URL)','Link (URL)')}<input id="mtu" type="url" placeholder="https://..." value="${E(lama?.url)}"></label>
+  <label>${L('Lampiran (opsional)','Attachment (optional)')}<input type="file" data-mtfile></label>
+  <small>${L('Maks. 200 KB disimpan utuh. Berkas lebih besar hanya bisa diunduh sampai halaman dimuat ulang.','Up to 200 KB is stored. Larger files can only be downloaded until the page reloads.')}</small>
+  ${lama?.file?`<p><small>${L('Berkas saat ini','Current file')}: ${E(lama.file.nama)} (${ukuran(lama.file.ukuran)})</small><br><input type="checkbox" data-mtlepas id="mtx"> <span>${L('Hapus lampiran ini','Remove this attachment')}</span></p>`:''}
+  <p><small data-mterr role="alert" style="color:var(--ac)"></small></p>
+  <div class="f"><button data-m="0">${L('Batal','Cancel')}</button><button class="p" data-m="1">${L('Simpan','Save')}</button></div></div>`;
+  const tutup=()=>{o.remove();document.removeEventListener('keydown',esc)},esc=e=>{if(e.key=='Escape')tutup()};
+  const galat=t=>o.querySelector('[data-mterr]').textContent=t;
+  document.addEventListener('keydown',esc);
+  o.onclick=async e=>{const b=e.target.closest('[data-m]');if(!b)return;if(b.dataset.m=='0')return tutup();
+    const judul=V('mtj'),tipe=V('mtt'),desk=V('mtd'),url=V('mtu'),f=o.querySelector('[data-mtfile]').files[0];
+    if(!judul)return galat(L('Judul wajib diisi.','A title is required.'));
+    if(url&&!urlAman(url))return galat(L('Tautan harus diawali http:// atau https://','Links must start with http:// or https://'));
+    if(tipe=='Tautan'&&!url)return galat(L('Tipe Tautan memerlukan URL.','The Link type needs a URL.'));
+    const m={...lama,id:lama?.id||'mt'+Date.now(),judul,tipe,desk,url,ts:now(),by:S.uid};
+    if(o.querySelector('[data-mtlepas]')?.checked)delete m.file;
+    b.disabled=true;
+    if(f){m.file={nama:f.name,ukuran:f.size};
+      if(f.size<=BATAS)try{m.file.data=await baca(f)}catch(err){b.disabled=false;return galat(L('Berkas tidak dapat dibaca.','The file could not be read.'))}}
+    if(!o.isConnected)return; // dibatalkan saat berkas masih dibaca
+    const y=sesiMateri(k);if(!y)return tutup();
+    const daftar=[...(y.s.materi||[])],i=daftar.findIndex(z=>z.id==m.id);i<0?daftar.push(m):daftar[i]=m;
+    log(`LMS: ${y.c.code} sesi ${y.n}, materi ${lama?'diubah':'ditambah'}: ${judul}`);
+    if(!simpanMateri(y,daftar,m)){S.log.shift();b.disabled=false;return galat(L('Penyimpanan penuh. Materi belum disimpan.','Storage is full. Material was not saved.'))}
+    if(f||!m.file){URL.revokeObjectURL(SEMENTARA.get(m.id));SEMENTARA.delete(m.id)}
+    if(f&&!m.file.data)SEMENTARA.set(m.id,URL.createObjectURL(f));
+    tutup();render()};
+  document.body.appendChild(o);setTimeout(()=>$('mtj')?.focus(),0)}
+
+if(typeof CONF=='object')CONF.mtHapus=['Hapus materi','Delete material',''];
+Object.assign(A,{
+  mtBuka:k=>formMateri(k),
+  mtHapus:k=>{const x=sesiMateri(k),m=x&&(x.s.materi||[]).find(z=>z.id==x.id);if(!m)return;
+    URL.revokeObjectURL(SEMENTARA.get(m.id));SEMENTARA.delete(m.id);
+    x.s.materi=x.s.materi.filter(z=>z!=m);log(`LMS: ${x.c.code} sesi ${x.n}, materi dihapus: ${m.judul}`)}
+});
+};
+// Tunggu seluruh skrip aplikasi termuat, sehingga posisi tempel tidak berpengaruh
+const mulai=()=>{
+  // Tanpa aplikasi utama atau modul LMS, patch dilewati
+  if(typeof A=='object'&&(typeof tabSesi=='function'||typeof card=='function'))pasang()};
+document.readyState=='loading'?document.addEventListener('DOMContentLoaded',mulai):mulai();
+})();
+</script>
+<!-- PATCH: Pembuat Kuis PG & Essay (LMS, Tab Tugas & Kuis)
+     Tempel seluruh blok ini ke satukampus-5.html, tepat di atas </body> (di LUAR <script> aplikasi). -->
+<style>
+.ov .c.kzm{width:min(720px,100%);max-height:90vh}
+.kzm label{display:block;margin-top:8px;font-weight:600}
+.kzm label input,.kzm label select,.kzm label textarea{display:block;width:100%;margin-top:4px;font-weight:400}
+.kzg{display:grid;gap:0 10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+.kzm h2{margin:16px 0 4px}.kzm .r p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.kzx{border:1px solid var(--ac);border-radius:8px;padding:8px 10px;margin-top:8px}
+.kzh{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+</style>
+<script>
+/* === PEMBUAT KUIS: PG & Essay, bobot, batas waktu, impor Excel/CSV (Dosen pengampu) === */
+(()=>{
+const pasang=()=>{
+const ABJAD=['A','B','C','D'],KOLOM=[...KOLOM_KUIS,'Bobot'];
+const bobot=x=>+x.bobot>0?+x.bobot:10;
+const batas=s=>new Date(s.due+'T'+(s.jam||'23:59')+':59');
+const waktuLewat=s=>batas(s)<new Date();
+const teksBatas=s=>s.due+(s.jam?' '+s.jam:'');
+const milik=i=>me()?.role=='dosen'?mine(i):null;
+
+// Bobot tampil pada soal yang dikerjakan mahasiswa
+kuis=(k,s)=>s.q.map((x,i)=>`<p>${i+1}. ${E(x.q)} <small>(${x.essay?'Essay, ':''}${L('bobot','weight')} ${bobot(x)})</small><br>${x.essay?area('es'+k+'_'+i,''):x.o.map((o,j)=>`<label><input type="radio" name="q${k}_${i}" value="${j}"> ${E(o)}</label>`).join('<br>')}</p>`).join('')+btn('send',L('Kumpulkan kuis','Submit quiz'),k,'p');
+
+const statusAsli=statusTugas;
+statusTugas=(c,n)=>!sub(c.id,S.uid).a[n]&&c.ses[n].q&&waktuLewat(c.ses[n])?tanda('no',L('Tenggat lewat','Deadline passed')):statusAsli(c,n);
+
+const kartuAsli=kartuTugas;
+kartuTugas=(c,n,teach)=>{const s=c.ses[n];if(!s.q)return kartuAsli(c,n,teach);
+  const k=c.id+'_'+n,a=!teach&&sub(c.id,S.uid).a[n];
+  return `<div class="r"><b>${L('Sesi','Session')} ${n}: ${E(s.t)}</b> ${tanda('pending',L('Kuis','Quiz'))} ${teach?'':statusTugas(c,n)}<br><small>${L('Batas waktu','Due')} ${E(teksBatas(s))} · ${s.q.length} ${L('soal','questions')} · ${L('total bobot','total weight')} ${s.q.reduce((t,x)=>t+bobot(x),0)}</small>${
+    teach?`<p>${terkumpul(c,n)} ${btn('kzBuka',L('Kelola kuis','Manage quiz'),k)} ${btn('kTab',L('Beri nilai','Grade'),'nilai')}</p>`
+    :a?`<p>${L('Dikumpulkan','Submitted')} ${dt(a.ts)}: ${E(a.text)}<br>${L('Nilai','Score')}: <b>${a.score??L('belum dinilai','not graded')}</b></p>`
+    :waktuLewat(s)?'':kuis(k,s)}</div>`};
+
+const kartuKelas=card;
+card=(c,teach)=>{const h=kartuKelas(c,teach);
+  return teach&&UI.kt=='tugas'&&milik(c.id)?h.replace('<h2>Tugas & Kuis</h2>',()=>`<div class="kzh"><h2>Tugas & Kuis</h2>${btn('kzBuka',L('+ Buat Kuis','+ Create Quiz'),c.id,'p')}</div>`):h};
+
+// Kirim jawaban: tolak jika lewat jam batas, lalu hitung nilai berbobot
+const kirim=A.send;
+A.send=k=>{const[i,n]=k.split('_'),s=course(i)?.ses[n];if(!s?.q)return kirim(k);
+  if(waktuLewat(s))return msg=L('Batas waktu kuis sudah lewat.','The quiz deadline has passed.');
+  const sudah=sub(i,S.uid).a[n];kirim(k);const a=sub(i,S.uid).a[n];if(sudah||!a)return;
+  let dapat=0,penuh=0;const esai=[];
+  s.q.forEach((x,y)=>{if(x.essay)return esai.push(`Essay ${y+1} (${L('bobot','weight')} ${bobot(x)}): ${V('es'+k+'_'+y)}`);
+    penuh+=bobot(x);if(document.querySelector(`[name="q${k}_${y}"]:checked`)?.value==x.k)dapat+=bobot(x)});
+  a.text=[penuh?`PG ${dapat}/${penuh} ${L('poin','points')}`:'',...esai].filter(Boolean).join(' | ');
+  if(!esai.length)a.score=Math.round(dapat/penuh*100)};
+
+// Editor soal lama di Tab Sesi tidak boleh menghilangkan bobot
+const simpanLama=A.qSimpan;
+A.qSimpan=id=>{const[i,n,j]=id.split('_'),b=course(i)?.ses[n]?.q?.[j]?.bobot;simpanLama(id);const x=course(i)?.ses[n]?.q?.[j];if(x&&b)x.bobot=b};
+
+// Ubah baris Excel/CSV menjadi soal; kembalikan soal valid dan nomor baris gagal
+function uraikan(rows){const soal=[],gagal=[];
+  rows.forEach((r,i)=>{const [t,q,a,b,c,d,kunci,w]=KOLOM.map(h=>String(r[h]??'').trim()),o=[a,b,c,d].filter(Boolean),benar=[a,b,c,d][ABJAD.indexOf(kunci.toUpperCase())],nilai=w===''?10:+w.replace(',','.');
+    if(![t,q,a,b,c,d,kunci,w].some(Boolean))return;
+    if(q&&nilai>0&&/^essay$/i.test(t))soal.push({essay:1,q,bobot:nilai});
+    else if(q&&nilai>0&&/^pg$/i.test(t)&&o.length>1&&benar)soal.push({q,o,k:o.indexOf(benar),bobot:nilai});
+    else gagal.push(i+2)});
+  return{soal,gagal}}
+
+function editor(x){const[i,n]=x.split('_'),c=milik(i);if(!c)return;
+  const lama=n?c.ses[n]:null;let draf=JSON.parse(JSON.stringify(lama?.q||[])),ubah=-1,berubah=false,impor=null,buang=false;
+  const awal=n||Object.keys(c.ses).find(k=>!c.ses[k].t&&!terkunci(i,k))||'1';
+  const kunciSoal=()=>terkunci(i,V('kzs'));
+  const o=document.createElement('div');o.className='ov';
+  o.innerHTML=`<div class="c dlg kzm" role="dialog" aria-modal="true" aria-labelledby="kzjudul">
+  <div class="dh" id="kzjudul">${lama?L('Kelola Kuis','Manage Quiz'):L('Buat Kuis','Create Quiz')} · ${E(c.name)}</div>
+  <label>${L('Judul kuis','Quiz title')}<input id="kzj" maxlength="120" value="${E(lama?.t)}"></label>
+  <div class="kzg"><label>${L('Sesi terkait','Session')}<select id="kzs"${lama?' disabled':''}>${opts(Object.keys(c.ses).map(k=>[k,L('Sesi ','Session ')+k+(c.ses[k].t?' — '+c.ses[k].t:'')]),awal)}</select></label>
+  <label>${L('Batas tanggal','Due date')}<input type="date" id="kzd" value="${E(c.ses[awal].due)}"></label>
+  <label>${L('Batas jam','Due time')}<input type="time" id="kzt" value="${E(c.ses[awal].jam||'23:59')}"></label></div>
+  <small data-kzinfo style="color:var(--ac)"></small>
+  <h2>${L('Impor soal','Import questions')}</h2>
+  <div class="f"><button data-kz="tpl">${L('Download Template Excel','Download Excel Template')}</button></div>
+  <div class="f"><input type="file" data-kzfile accept=".xlsx,.xls,.csv" aria-label="${L('File soal','Question file')}"><button data-kz="baca">${L('Impor Soal (Excel/CSV)','Import Questions (Excel/CSV)')}</button></div>
+  <div data-kzpratinjau></div>
+  <h2 data-kzform></h2>
+  <div class="kzg"><label>${L('Tipe soal','Type')}<select id="kzty">${opts([['PG',L('Pilihan Ganda','Multiple choice')],['ES','Essay']],'PG')}</select></label><label>${L('Bobot nilai','Weight')}<input type="number" id="kzb" min="1" value="10"></label></div>
+  <label>${L('Pertanyaan','Question')}<textarea id="kzq" rows="3"></textarea></label>
+  <div data-kzpg><div class="kzg">${ABJAD.map((h,j)=>`<label>${L('Opsi','Option')} ${h}<input id="kzo${j}"></label>`).join('')}<label>${L('Kunci jawaban','Answer key')}<select id="kzk">${opts(ABJAD.map((h,j)=>[j,h]),0)}</select></label></div></div>
+  <div class="f"><button class="p" data-kz="soal"></button><button data-kz="bersih">${L('Kosongkan form','Clear form')}</button></div>
+  <div data-kzdaftar></div>
+  <p><small data-kzerr role="alert" style="color:var(--ac)"></small></p>
+  <div class="f"><button data-kz="batal">${L('Batal','Cancel')}</button><button class="p" data-kz="simpan">${L('Simpan Kuis','Save Quiz')}</button></div></div>`;
+  const q=s=>o.querySelector(s),galat=t=>q('[data-kzerr]').textContent=t;
+  const bersih=()=>{ubah=-1;$('kzq').value='';ABJAD.forEach((h,j)=>$('kzo'+j).value='');$('kzk').value=0;$('kzb').value=10};
+  const isiForm=()=>$('kzq').value.trim()||ABJAD.some((h,j)=>V('kzo'+j));
+  const gambar=()=>{const k=kunciSoal(),s=c.ses[V('kzs')];
+    q('[data-kzform]').textContent=ubah<0?L('Tambah soal','Add question'):L('Ubah soal ','Edit question ')+(ubah+1);
+    q('[data-kz="soal"]').textContent=ubah<0?L('Tambah ke daftar','Add to list'):L('Simpan perubahan soal','Save question');
+    q('[data-kz="soal"]').disabled=q('[data-kz="baca"]').disabled=k;
+    q('[data-kzpg]').hidden=$('kzty').value=='ES';
+    q('[data-kzinfo]').textContent=k?L('Sudah ada jawaban: soal terkunci. ','Answers exist: questions are locked. ')+(lama?'':L('Pilih sesi lain.','Pick another session.'))
+      :!lama&&s.q?L('Sesi ini sudah punya kuis. Gunakan "Kelola kuis" atau pilih sesi lain.','This session already has a quiz.')
+      :!lama&&s.t?L('Tugas "','Assignment "')+s.t+L('" pada sesi ini akan diganti menjadi kuis.','" will be replaced by this quiz.'):'';
+    q('[data-kzdaftar]').innerHTML=`<h2>${L('Daftar soal','Questions')} (${draf.length}) · ${L('total bobot','total weight')} ${draf.reduce((t,y)=>t+bobot(y),0)}</h2>${draf.map((y,j)=>`<div class="r"><span class="b pending">${y.essay?'Essay':'PG'}</span> <small>${L('bobot','weight')} ${bobot(y)}</small><p>${j+1}. ${E(y.q)}</p>${y.essay?'':`<small>${y.o.map((v,z)=>(z==y.k?'✓ ':'')+ABJAD[z]+'. '+E(v)).join(' · ')}</small>`}${k?'':`<div class="f"><button data-kz="ubah" data-n="${j}">${L('Ubah','Edit')}</button><button data-kz="hapus" data-n="${j}">${L('Hapus','Delete')}</button></div>`}</div>`).join('')||`<p><small>${L('Belum ada soal.','No questions yet.')}</small></p>`}`};
+  const pratinjau=()=>q('[data-kzpratinjau]').innerHTML=!impor?'':`<div class="kzx" role="status"><b>${impor.soal.length} ${L('soal berhasil','imported')}, ${impor.gagal.length} ${L('gagal','failed')}</b>${impor.gagal.length?`<br><small>${L('Baris gagal','Failed rows')}: ${impor.gagal.join(', ')}</small>`:''}<div class="f">${impor.soal.length?`<button class="p" data-kz="masuk">${L('Masukkan ke daftar soal','Add to question list')}</button>`:''}<button data-kz="lupakan">${L('Buang','Discard')}</button></div></div>`;
+  o.oninput=e=>{if(e.target.id)berubah=true;buang=false};
+  o.onchange=e=>{if(e.target.id=='kzs'){const s=c.ses[V('kzs')];$('kzd').value=s.due;$('kzt').value=s.jam||'23:59';draf=[];impor=null;bersih();pratinjau()}if(['kzs','kzty'].includes(e.target.id))gambar()};
+  o.onclick=async e=>{const b=e.target.closest('[data-kz]');if(!b||b.disabled)return;const aksi=b.dataset.kz,j=+b.dataset.n;galat('');
+    if(aksi!='batal')buang=false;
+    if(aksi=='batal'){if(berubah&&!buang){buang=true;return galat(L('Perubahan belum disimpan. Klik Batal sekali lagi untuk membuang.','Unsaved changes. Click Cancel again to discard.'))}return o.remove()}
+    if(aksi=='bersih'){bersih();return gambar()}
+    if(aksi=='tpl'){if(!window.XLSX)return galat(L('Pustaka Excel belum termuat. Periksa koneksi internet.','Excel library not loaded.'));
+      return unduhTabel([KOLOM,['PG','Contoh: 2 + 2 = ?','3','4','5','6','B',10],['Essay','Jelaskan konsep utama sesi ini.','','','','','',30]],'template-soal-kuis','xlsx')}
+    if(aksi=='baca'){const f=q('[data-kzfile]').files[0];if(!f)return galat(L('Pilih file dulu.','Choose a file first.'));if(!window.XLSX)return galat(L('Pustaka Excel belum termuat. Periksa koneksi internet.','Excel library not loaded.'));
+      try{const rows=await bacaTabel(f);if(!rows.length||!KOLOM_KUIS.every(h=>h in rows[0]))return galat(L('Kolom tidak sesuai template: ','Columns do not match: ')+KOLOM.join(', '));impor=uraikan(rows);pratinjau()}
+      catch(err){galat(L('File tidak dapat dibaca.','The file could not be read.'))}return}
+    if(aksi=='lupakan'){impor=null;return pratinjau()}
+    if(aksi=='masuk'){if(!impor||kunciSoal())return;draf.push(...impor.soal);impor=null;berubah=true;q('[data-kzfile]').value='';pratinjau();return gambar()}
+    if(aksi=='ubah'){const y=draf[j];ubah=j;$('kzty').value=y.essay?'ES':'PG';$('kzq').value=y.q;$('kzb').value=bobot(y);ABJAD.forEach((h,z)=>$('kzo'+z).value=y.o?.[z]||'');$('kzk').value=y.k||0;gambar();return $('kzq').focus()}
+    if(aksi=='hapus'){draf.splice(j,1);if(ubah==j)bersih();else if(ubah>j)ubah--;berubah=true;return gambar()}
+    if(aksi=='soal'){const t=V('kzq'),w=+V('kzb'),op=ABJAD.map((h,z)=>V('kzo'+z)),benar=op[V('kzk')],terisi=op.filter(Boolean);
+      if(!t)return galat(L('Pertanyaan wajib diisi.','Enter the question.'));if(!(w>0))return galat(L('Bobot harus lebih dari 0.','Weight must be above 0.'));
+      let y;if($('kzty').value=='ES')y={essay:1,q:t,bobot:w};else{if(terisi.length<2||!benar)return galat(L('Isi minimal 2 opsi dan pilih kunci yang terisi.','Enter at least 2 options and a filled answer key.'));y={q:t,o:terisi,k:terisi.indexOf(benar),bobot:w}}
+      ubah<0?draf.push(y):draf[ubah]=y;berubah=true;bersih();return gambar()}
+    if(aksi=='simpan'){const sn=V('kzs'),x2=milik(i),s=x2?.ses[sn],judul=V('kzj'),due=V('kzd'),jam=V('kzt')||'23:59',k=kunciSoal();
+      if(!s)return o.remove();
+      if(!judul||!due)return galat(L('Isi judul dan batas tanggal.','Enter a title and due date.'));
+      if(!lama&&(s.q||k))return galat(L('Pilih sesi lain.','Pick another session.'));
+      if(!draf.length)return galat(L('Tambahkan minimal 1 soal.','Add at least 1 question.'));
+      if(isiForm()&&!k)return galat(L('Soal di form belum dimasukkan. Tambahkan atau kosongkan dulu.','The form still holds a question. Add or clear it first.'));
+      if(impor)return galat(L('Masukkan atau buang hasil impor dulu.','Add or discard the import first.'));
+      if(batas({due,jam})<new Date()&&!k)return galat(L('Batas waktu sudah lewat.','The deadline is in the past.'));
+      const salin={...s};Object.assign(s,{t:judul,due,jam},k?{}:{q:draf});
+      log(`LMS: ${c.code} sesi ${sn}, kuis disimpan (${s.q.length} soal)`);
+      try{localStorage.setItem(KEY,JSON.stringify(S))}catch(err){x2.ses[sn]=salin;S.log.shift();return galat(L('Penyimpanan penuh. Kuis belum disimpan.','Storage is full. Quiz not saved.'))}
+      o.remove();msg=L('Kuis disimpan.','Quiz saved.');render()}};
+  document.body.appendChild(o);gambar();$('kzj').focus()}
+
+A.kzBuka=x=>editor(x);
+};
+// Tunggu aplikasi utama; jika modul LMS tidak ada, patch dilewati
+const mulai=()=>{if(typeof A=='object'&&typeof kartuTugas=='function'&&typeof KOLOM_KUIS=='object')pasang()};
+document.readyState=='loading'?document.addEventListener('DOMContentLoaded',mulai):mulai();
+})();
+</script>
+<!-- PATCH 3: Impor Nilai, kenyamanan kuis panjang, dan Tugas Mandiri (LMS)
+     Tempel tepat di atas </body>, SETELAH patch materi dan patch kuis. -->
+<style>
+.c:has(.kj){overflow:visible}
+.kj{margin:8px 0 0}.kj summary{cursor:pointer;font-weight:700;color:var(--ac)}
+.kjp{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:2px solid var(--ac);padding:6px 0;font-weight:700}
+.tgm label{display:block;margin-top:10px;font-weight:600}
+.tgm input,.tgm select,.tgm textarea{display:block;width:100%;margin-top:4px;font-weight:400}
+.tgi{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<script>
+/* === IMPOR NILAI, KUIS PANJANG, TUGAS MANDIRI === */
+(()=>{
+const pasang=()=>{
+const milik=i=>me()?.role=='dosen'?mine(i):null;
+const batas=s=>new Date(s.due+'T'+(s.jam||'23:59')+':59');
+const lewat=s=>batas(s)<new Date();
+const teksBatas=s=>E(s.due+(s.jam?' '+s.jam:''));
+
+// Beri tahu pengguna jika penyimpanan gagal (sebelumnya diam)
+save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){msg=L('Penyimpanan browser penuh atau diblokir: perubahan terakhir BELUM tersimpan.','Browser storage is full or blocked: the last change was NOT saved.')}};
+
+/* ---------- 1. Gradebook: template & impor ---------- */
+const judulKolom=(c,n)=>`Sesi ${n} - ${n==8?'UTS':n==16?'UAS':c.ses[n].q?'Kuis':'Tugas'}${c.ses[n].t?' ('+c.ses[n].t+')':''}`;
+const alatBaru=c=>{const h=UI.hasilNilai?.id==c.id&&UI.hasilNilai;
+  return `<div class="c"><h2>${L('Impor Nilai','Import Grades')}</h2><div class="f">${btn('tplNilai','Download Template Excel',c.id+'_xlsx')}${btn('tplNilai','Download Template CSV',c.id+'_csv')}</div>
+  <div class="f"><input type="file" data-nilai="${c.id}" accept=".xlsx,.xls,.csv" aria-label="${L('File nilai','Grade file')}">${btn('impNilai',L('Impor Nilai (Excel/CSV)','Import Grades (Excel/CSV)'),c.id,'p')}</div>
+  <small>${L('Nilai 0–100. Sel kosong tidak mengubah nilai. Nilai yang sudah disahkan tidak ditimpa.','Scores 0–100. Blank cells change nothing. Approved grades are not overwritten.')}</small>
+  ${h?`<div class="r" role="status"><b>${h.ok} ${L('baris berhasil','rows imported')}, ${h.lewat.length} ${L('dilewati','skipped')}</b>${h.lewat.length?`<details data-k="lw${c.id}"><summary>${L('Rincian baris dilewati','Skipped rows')}</summary>${h.lewat.map(([b,a])=>`<small>${L('Baris','Row')} ${b}: ${E(a)}</small><br>`).join('')}</details>`:''}</div>`:''}</div>`};
+const nilaiAsli=tabNilai;
+tabNilai=(c,teach)=>{const h=nilaiAsli(c,teach);return teach?h.replace(alatNilai(c),()=>alatBaru(c)):h};
+
+A.tplNilai=x=>{const[i,ext]=x.split('_'),c=milik(i);if(!c)return;
+  unduhTabel([['NIM','Nama Mahasiswa',...kolomNilai(c).map(n=>judulKolom(c,n))],...enrolled(c).map(m=>[m.idn,m.name,...kolomNilai(c).map(n=>sub(i,m.id).a[n]?.score??'')])],'template-nilai-'+c.code,ext)};
+
+async function impor(f,i){
+  try{const rows=await bacaTabel(f),c=milik(i);if(!c)return;
+    const kol=Object.keys(rows[0]||{}).map(h=>[h,+h.match(/^Sesi (\d+)/)?.[1]]).filter(([,n])=>kolomNilai(c).includes(n));
+    if(!rows.length||!('NIM' in rows[0])||!kol.length)msg=L('Kolom tidak sesuai template nilai.','Columns do not match the grade template.');
+    else{let ok=0;const skip=[],sudah=new Set();
+      rows.forEach((r,b)=>{const nim=String(r.NIM).trim(),baris=r.__rowNum__+1||b+2,tolak=a=>skip.push([baris,a]);
+        const m=enrolled(c).find(u=>u.idn==nim),isi=kol.map(([h,n])=>[n,String(r[h]).trim().replace(',','.')]).filter(x=>x[1]!=='');
+        if(!nim)return tolak(L('NIM kosong','Empty NIM'));
+        if(!m)return tolak(L('NIM tidak terdaftar di kelas: ','NIM not in this class: ')+nim);
+        if(sudah.has(nim))return tolak(L('NIM ganda: ','Duplicate NIM: ')+nim);
+        if(sub(i,m.id).final)return tolak(L('Nilai sudah disahkan: ','Grade already approved: ')+nim);
+        if(!isi.length)return tolak(L('Semua nilai kosong: ','No scores: ')+nim);
+        if(!isi.every(x=>num(x[1])))return tolak(L('Nilai bukan angka 0–100: ','Score not a number 0–100: ')+nim);
+        sudah.add(nim);const a=sub(i,m.id).a;isi.forEach(([n,v])=>a[n]={text:'-',ts:now(),...a[n],score:+v});ok++});
+      UI.hasilNilai={id:i,ok,lewat:skip};log(`Impor nilai ${c.code}: ${ok} berhasil, ${skip.length} dilewati`);
+      msg=L(`Impor nilai: ${ok} baris berhasil, ${skip.length} dilewati.`,`Grade import: ${ok} imported, ${skip.length} skipped.`)}
+  }catch(e){msg=L('File tidak dapat dibaca.','The file could not be read.')}
+  save();render()}
+A.impNilai=i=>{const f=document.querySelector(`[data-nilai="${i}"]`)?.files[0];
+  if(!f||!window.XLSX)return msg=f?L('Pustaka Excel belum termuat.','Excel library not loaded.'):L('Pilih file dulu.','Choose a file first.');
+  UI.hasilNilai=null;impor(f,i)};
+
+/* ---------- 2. Kuis dengan banyak soal ---------- */
+const kunciDraf=k=>S.uid+'|'+k;
+const draf=k=>{UI.jawab=UI.jawab||{};return UI.jawab[kunciDraf(k)]||(UI.jawab[kunciDraf(k)]={})};
+const terisi=(k,s)=>s.q.map((x,i)=>String(draf(k)[i]??'').trim()!=='');
+const teksProgres=(k,s)=>L('Terjawab ','Answered ')+terisi(k,s).filter(Boolean).length+'/'+s.q.length;
+const kuisAsli=kuis;
+kuis=(k,s)=>{const d=draf(k);let h=kuisAsli(k,s);
+  s.q.forEach((x,i)=>{if(d[i]==null)return;
+    if(x.essay)h=h.replace(area('es'+k+'_'+i,''),()=>area('es'+k+'_'+i,d[i]));
+    else h=h.replace(`name="q${k}_${i}" value="${d[i]}"`,m=>m+' checked')});
+  return `<details class="kj" data-k="kj${k}"${Object.keys(d).length?' open':''}><summary>${L('Kerjakan kuis','Take the quiz')} (${s.q.length} ${L('soal','questions')})</summary><div class="kjp" data-kjp="${k}">${teksProgres(k,s)}</div>${h}</details>`};
+// Jawaban sementara disimpan agar tidak hilang saat layar digambar ulang
+const catat=e=>{const t=e.target,m=(t.type=='radio'?/^q(.+)_(\d+)$/.exec(t.name):/^es(.+)_(\d+)$/.exec(t.id));if(!m)return;
+  const k=m[1],[i,n]=k.split('_'),s=course(i)?.ses[n];if(!s?.q)return;
+  draf(k)[m[2]]=t.value;const p=document.querySelector(`[data-kjp="${k}"]`);if(p)p.textContent=teksProgres(k,s)};
+document.addEventListener('input',catat);document.addEventListener('change',catat);
+
+const kirim=A.send;
+A.send=k=>{const[i,n]=k.split('_'),s=course(i)?.ses[n];if(!s)return;
+  if(s.t&&lewat(s))return msg=L('Batas waktu sudah lewat.','The deadline has passed.');
+  if(s.q){const kosong=terisi(k,s).map((v,y)=>v?null:y).filter(y=>y!=null);
+    if(kosong.length){const y=kosong[0],sel=s.q[y].essay?`#es${k}_${y}`:`[name="q${k}_${y}"]`;
+      setTimeout(()=>{const el=document.querySelector(sel);el?.focus();el?.scrollIntoView({block:'center'})},0);
+      return msg=L(`${kosong.length} soal belum dijawab, mulai dari nomor ${y+1}.`,`${kosong.length} unanswered, starting at number ${y+1}.`)}}
+  kirim(k);if(sub(i,S.uid).a[n]&&UI.jawab)delete UI.jawab[kunciDraf(k)]};
+
+/* ---------- 3. Tugas mandiri ---------- */
+const bebas=(c,n)=>!c.ses[n].t&&!c.ses[n].q&&!terkunci(c.id,n);
+const aksiTugas=(c,n)=>`${btn('tgBuka',L('Ubah tugas','Edit task'),c.id+'_'+n)}${btn('tgHapus',L('Hapus tugas','Delete task'),c.id+'_'+n)}`;
+const statusAsli=statusTugas;
+statusTugas=(c,n)=>!sub(c.id,S.uid).a[n]&&lewat(c.ses[n])?tanda('no',L('Tenggat lewat','Deadline passed')):statusAsli(c,n);
+
+const kartuAsli=kartuTugas;
+kartuTugas=(c,n,teach)=>{const s=c.ses[n],k=c.id+'_'+n;if(s.q)return kartuAsli(c,n,teach);
+  const a=!teach&&sub(c.id,S.uid).a[n];
+  return `<div class="r"><b>${L('Sesi','Session')} ${n}: ${E(s.t)}</b> ${teach?'':statusTugas(c,n)}<br><small>${L('Batas waktu','Due')} ${teksBatas(s)}</small>${s.instr?`<p class="tgi">${E(s.instr)}</p>`:''}${
+    teach?`<p>${terkumpul(c,n)}</p><div class="f">${aksiTugas(c,n)}${btn('kTab',L('Beri nilai','Grade'),'nilai')}</div>`
+    :a?`<p class="tgi">${L('Dikumpulkan','Submitted')} ${dt(a.ts)}: ${E(a.text)}<br>${L('Nilai','Score')}: <b>${a.score??L('belum dinilai','not graded')}</b></p>`
+    :lewat(s)?'':`${area('j'+k,'')}${btn('send',L('Kumpulkan','Submit'),k,'p')}`}</div>`};
+
+const kartuKelas=card;
+card=(c,teach)=>{const h=kartuKelas(c,teach);
+  return teach&&UI.kt=='tugas'&&milik(c.id)?h.replace('<h2>Tugas & Kuis</h2>',()=>`<h2>Tugas & Kuis</h2>${btn('tgBuka',L('+ Buat Tugas','+ Create Task'),c.id,'p')}`):h};
+
+// Tugas per sesi pada Tab Sesi
+const sesiAsli=tabSesi;
+tabSesi=(c,teach)=>{const n=UI.ks||1,s=c.ses[n],h=sesiAsli(c,teach);
+  const lama=`<p><b>${s.t?'Tenggat':'Jadwal'}</b>: ${E(s.due)}</p>`;
+  return h.replace(lama,()=>`<p><b>${s.t?'Tenggat':'Jadwal'}</b>: ${s.t?teksBatas(s):E(s.due)}</p>${s.t&&!s.q&&s.instr?`<p class="tgi"><b>${L('Instruksi tugas','Task instructions')}</b><br>${E(s.instr)}</p>`:''}${
+    teach&&milik(c.id)?`<div class="f">${bebas(c,n)?btn('tgBuka',L('+ Buat Tugas','+ Create Task'),c.id+'_'+n,'p'):s.t&&!s.q?aksiTugas(c,n):''}</div>`:''}`)};
+
+function formTugas(x){const[i,n]=x.split('_'),c=milik(i);if(!c)return;
+  const lama=n&&c.ses[n].t&&!c.ses[n].q?c.ses[n]:null;
+  const daftar=lama?[String(n)]:Object.keys(c.ses).filter(k=>bebas(c,k));
+  if(!daftar.length)return msg=L('Semua sesi sudah memiliki tugas atau kuis.','Every session already has a task or quiz.');
+  const awal=[n,String(UI.ks)].find(k=>daftar.includes(k))||daftar[0];
+  const o=document.createElement('div');o.className='ov';
+  o.innerHTML=`<div class="c dlg tgm" role="dialog" aria-modal="true" aria-labelledby="tgjudul">
+  <div class="dh" id="tgjudul">${lama?L('Ubah Tugas','Edit Task'):L('Buat Tugas','Create Task')}</div>
+  <label>${L('Judul tugas','Task title')}<input id="tgj" maxlength="120" value="${E(lama?.t)}"></label>
+  <label>${L('Sesi terkait','Session')}<select id="tgs"${lama?' disabled':''}>${opts(daftar.map(k=>[k,L('Sesi ','Session ')+k]),awal)}</select></label>
+  <label>${L('Instruksi / deskripsi','Instructions')}<textarea id="tgi" rows="5">${E(lama?.instr)}</textarea></label>
+  <label>${L('Batas tanggal','Due date')}<input type="date" id="tgd" value="${E(c.ses[awal].due)}"></label>
+  <label>${L('Batas jam','Due time')}<input type="time" id="tgt" value="${E(c.ses[awal].jam||'23:59')}"></label>
+  <p><small data-tgerr role="alert" style="color:var(--ac)"></small></p>
+  <div class="f"><button data-tg="0">${L('Batal','Cancel')}</button><button class="p" data-tg="1">${L('Simpan Tugas','Save Task')}</button></div></div>`;
+  o.onchange=e=>{if(e.target.id=='tgs'){const s=c.ses[V('tgs')];$('tgd').value=s.due;$('tgt').value=s.jam||'23:59'}};
+  o.onclick=e=>{const b=e.target.closest('[data-tg]');if(!b)return;if(b.dataset.tg=='0')return o.remove();
+    const galat=t=>o.querySelector('[data-tgerr]').textContent=t,x2=milik(i),sn=V('tgs'),s=x2?.ses[sn],t=V('tgj'),instr=V('tgi'),due=V('tgd'),jam=V('tgt')||'23:59';
+    if(!s)return o.remove();
+    if(!t||!instr||!due)return galat(L('Isi judul, instruksi, dan batas tanggal.','Enter a title, instructions and due date.'));
+    if(!lama&&!bebas(x2,sn))return galat(L('Sesi ini sudah terpakai.','This session is taken.'));
+    if((!lama||due!=s.due||jam!=(s.jam||'23:59'))&&batas({due,jam})<new Date())return galat(L('Batas waktu sudah lewat.','The deadline is in the past.'));
+    const salin={...s};Object.assign(s,{t,instr,due,jam});log(`LMS: ${c.code} sesi ${sn}, tugas ${lama?'diubah':'dibuat'}: ${t}`);
+    try{localStorage.setItem(KEY,JSON.stringify(S))}catch(err){x2.ses[sn]=salin;S.log.shift();return galat(L('Penyimpanan penuh. Tugas belum disimpan.','Storage is full. Task not saved.'))}
+    o.remove();msg=L('Tugas disimpan.','Task saved.');render()};
+  document.body.appendChild(o);$('tgj').focus()}
+
+CONF.tgHapus=['Hapus tugas','Delete task',''];
+Object.assign(A,{
+  tgBuka:x=>formTugas(x),
+  tgHapus:x=>{const[i,n]=x.split('_'),c=milik(i),s=c?.ses[n];if(!s?.t||s.q)return;
+    if(terkunci(i,n))return msg=L('Tugas tidak bisa dihapus karena sudah ada jawaban atau nilai.','This task has submissions or scores and cannot be deleted.');
+    log(`LMS: ${c.code} sesi ${n}, tugas dihapus: ${s.t}`);s.t='';delete s.instr;delete s.jam}
+});
+};
+const mulai=()=>{if(typeof A=='object'&&typeof tabNilai=='function'&&typeof kartuTugas=='function')pasang()};
+document.readyState=='loading'?document.addEventListener('DOMContentLoaded',mulai):mulai();
+})();
+</script>
+</body></html>
